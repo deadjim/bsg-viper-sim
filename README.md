@@ -38,3 +38,15 @@ The pointer starts unlocked. In mouse flight use P to toggle pointer lock or Esc
 `npm test` exercises flight, collisions, waves and input with simulated devices. After a production build, `npm run verify` serves dist on localhost, starts headless Chromium with SwiftShader, drives the keyboard and saves two screenshots in verification/. It looks for Linux Chrome or Chromium, an executable at CHROME_PATH, or the browser installed with `npx playwright install chromium`. The query string ?telemetry exposes read-only flight snapshots on window.viper.
 
 The capital ships use approximate hull collisions. The flight model uses assisted aiming and banking. There is no landing, campaign or multiplayer in this slice.
+
+## Reproduce an inspection round
+
+Run the three commands below with the same round number (1–8). Existing images for that round are overwritten. Both browser scripts use the production output. The contact sheet loads the reference images locally in a separate page. The simulator itself has no network dependency.
+
+```sh
+npm run build && npm test
+npm run plates -- 1
+node scripts/eyes.mjs 1
+```
+
+The six fixed views, image pairings and run logs are in `verification/round-1/`. Timing samples and keyboard combat frames are in its `playtest/` directory. See [PROGRESS.md](PROGRESS.md) for independent scores, review conditions and limitations.

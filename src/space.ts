@@ -1,7 +1,8 @@
+import { makeGalactica } from './galactica'
 import * as T from 'three'
-import { BASESTAR, GALACTICA } from './shared'
+import { BASESTAR, GALACTICA, GALACTICA_ROT } from './shared'
 import type { State } from './shared'
-import { makeViper, makeRaider, makeGalactica, makeBasestar, rng } from './models'
+import { makeViper, makeRaider, makeBasestar, rng } from './models'
 import { makeSky } from './spaceSky'
 
 // A local volume of glinting motes reveals forward motion even far from the fleet.
@@ -38,26 +39,92 @@ function makeMotes() {
   return obj
 }
 
+// Omit complete fittings below the detail threshold. Never cut individual
+// faces out of a shell. Use vertex lighting on the reduced geometry.
+function lowPoly(model: T.Group, area: number) {
+  const copy = model.clone()
+  const a = new T.Vector3(),
+    b = new T.Vector3(),
+    c = new T.Vector3()
+  for (const mesh of copy.children) {
+    if (!(mesh instanceof T.Mesh) || mesh.geometry.index) continue
+    const source = mesh.geometry,
+      p = source.attributes.position
+    const geom = new T.BufferGeometry(),
+      index: number[] = []
+    const luminous = mesh.material.isMeshBasicMaterial
+    for (let start = 0, part = 0; start < p.count; part++) {
+      const count = source.userData.boxBatch ? 36 : (source.userData.partSizes?.[part] ?? p.count)
+      let keep = luminous && (area < 1 || part % 3 === 0)
+      for (let i = start; !keep && i < start + count; i += 3) {
+        a.fromBufferAttribute(p, i)
+        b.fromBufferAttribute(p, i + 1).sub(a)
+        c.fromBufferAttribute(p, i + 2).sub(a)
+        keep = b.cross(c).lengthSq() > area * area
+      }
+      if (keep) for (let i = start; i < start + count; i++) index.push(i)
+      start += count
+    }
+    geom.attributes = { ...source.attributes }
+    mesh.geometry = geom.setIndex(index)
+    if (!luminous)
+      mesh.material = new T.ShaderMaterial({
+        defines: mesh.material.map ? { PLATES: 1 } : {},
+        uniforms: { armor: { value: mesh.material.map } },
+        vertexColors: true,
+        vertexShader: `
+        varying vec3 vTint;
+        varying vec2 plateUV;
+        void main() {
+          plateUV=uv;
+          vec3 n=normalize(mat3(modelMatrix)*normal);
+          float key=max(dot(n,normalize(vec3(-2.,5.,-7.))),0.);
+          float fill=max(dot(n,normalize(vec3(1.,1.,5.))),0.);
+          vTint=color*(vec3(.125,.15,.205)+key*vec3(.86,.8,.73)+fill*vec3(.18,.21,.27));
+          gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+        }`,
+        fragmentShader: `
+        varying vec3 vTint;
+        varying vec2 plateUV;
+        uniform sampler2D armor;
+        void main(){
+          gl_FragColor=vec4(vTint,1.);
+          #ifdef PLATES
+            gl_FragColor.rgb*=texture2D(armor,plateUV).rgb;
+          #endif
+        }`,
+      })
+  }
+  return copy
+}
+
 export class Space {
   private sky = makeSky()
   private fleet = new T.Group()
   private viper = makeViper()
   private raider = makeRaider()
-  private force: { model: T.Group; scanner: T.Object3D }[] = []
+  private distant = lowPoly(this.raider, 0.115)
+  private capital: T.Group[]
+  private force: { model: T.Group; scanner: T.Object3D; low: boolean }[] = []
 
   constructor(scene: T.Scene) {
     const galactica = makeGalactica(),
       basestar = makeBasestar()
     galactica.position.copy(GALACTICA)
+    galactica.quaternion.copy(GALACTICA_ROT)
     basestar.position.copy(BASESTAR)
     basestar.rotation.set(0.22, 0.18, -0.13)
     this.sky.renderOrder = -20
-    this.fleet.add(galactica, basestar, makeMotes())
+    this.capital = [galactica, basestar, lowPoly(galactica, 210), lowPoly(basestar, 1080)]
+    this.fleet.add(...this.capital, makeMotes())
     scene.add(this.sky, this.fleet, this.viper.ship)
   }
 
-  update(s: State, chase: boolean, film: boolean) {
+  update(s: State, chase: boolean, film: boolean, low = false) {
+    this.capital.forEach((ship, i) => (ship.visible = i >= 2 === low))
     this.sky.position.copy(s.pos)
+    for (const obj of this.sky.children)
+      if (obj instanceof T.Points) obj.geometry.setDrawRange(0, low ? 6400 : Infinity)
     this.fleet.visible = s.phase !== 'idle' && s.phase !== 'launch'
     this.viper.ship.visible = chase && s.phase !== 'dead'
     if (this.viper.ship.visible) {
@@ -75,19 +142,31 @@ export class Space {
     }
     if (!this.fleet.visible) return
     while (this.force.length < s.raiders.length) {
-      const next = this.raider.clone()
-      this.force.push({ model: next, scanner: next.getObjectByName('scanner')! })
+      const next = (low ? this.distant : this.raider).clone()
+      this.force.push({ model: next, scanner: next.getObjectByName('scanner')!, low })
       this.fleet.add(next)
     }
     for (let i = 0; i < this.force.length; i++) {
-      const { model, scanner } = this.force[i]
+      const entry = this.force[i]
+      if (entry.low !== low) {
+        const source = low ? this.distant : this.raider
+        entry.model.children.forEach((child, j) => {
+          if (child instanceof T.Mesh) {
+            const src = source.children[j] as T.Mesh
+            child.geometry = src.geometry
+            child.material = src.material
+          }
+        })
+        entry.low = low
+      }
+      const { model, scanner } = entry
       const r = s.raiders[i]
       model.visible = Boolean(r)
       if (!r) continue
       model.position.copy(r.pos)
       model.quaternion.copy(r.rot)
       const phase = s.time * 5.4 + r.id
-      scanner.position.x = 1.85 * Math.sin(phase)
+      scanner.position.x = 1.4 * Math.sin(phase)
       scanner.scale.set(5.7 + Math.sin(phase * 2), 2.4, 1)
     }
   }

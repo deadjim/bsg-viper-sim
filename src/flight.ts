@@ -6,8 +6,14 @@ import { Combat } from './combat'
 const X = new Vector3(1, 0, 0)
 const Y = new Vector3(0, 1, 0)
 const Z = new Vector3(0, 0, 1)
-const RELEASE = 0.32
-const LAUNCH_SECONDS = 3.5
+const RELEASE = 0.25
+const LAUNCH_SECONDS = 4.25
+
+function turn(rate: number, command: number, dt: number) {
+  // Build rate progressively for fine taps. Brake faster on release and reversal.
+  const response = !command ? 34 : command * rate < 0 ? 21 : 10
+  return MathUtils.damp(rate, command, response, dt)
+}
 
 function initialState(): State {
   return {
@@ -77,18 +83,18 @@ export class Flight {
   private fly(dt: number, input: Controls) {
     const s = this.state
     const rates = this.rates
-    rates.x = MathUtils.damp(rates.x, input.pitch * 1.65, 11, dt)
-    rates.y = MathUtils.damp(rates.y, input.yaw * 1.52, 11, dt)
-    rates.z = MathUtils.damp(rates.z, input.roll * 2.5, 10, dt)
+    rates.x = turn(rates.x, input.pitch * 1.96, dt)
+    rates.y = turn(rates.y, input.yaw * 1.84, dt)
+    rates.z = MathUtils.damp(rates.z, input.roll * 2.96, input.roll ? 14 : 28, dt)
     // Take off the transient bank before steering so yaw alone makes a level turn.
     // Manual roll rotates the pilot's persistent frame of reference.
     s.rot.multiply(this.delta.setFromAxisAngle(Z, -this.bank))
     s.rot.multiply(this.delta.setFromAxisAngle(Y, rates.y * dt))
     s.rot.multiply(this.delta.setFromAxisAngle(X, rates.x * dt))
-    this.bank = MathUtils.damp(this.bank, rates.y * 0.32, 6, dt)
+    this.bank = MathUtils.damp(this.bank, rates.y * 0.39, 9, dt)
     s.rot.multiply(this.delta.setFromAxisAngle(Z, this.bank + rates.z * dt)).normalize()
 
-    s.throttle = MathUtils.clamp(s.throttle + input.throttle * dt * 0.49, 0, 1)
+    s.throttle = MathUtils.clamp(s.throttle + input.throttle * dt * 0.68, 0, 1)
     this.recharge -= dt
     s.boosting = input.turbo && (s.boosting || s.boost > 0.17)
     if (s.boosting) {
@@ -97,7 +103,7 @@ export class Flight {
       if (!s.boost) s.boosting = false
     } else if (this.recharge <= 0) s.boost = Math.min(1, s.boost + dt / 5.5)
     const target = s.boosting ? 215 : 12 + s.throttle * 88
-    s.speed = MathUtils.damp(s.speed, target, s.boosting ? 4 : 3.1, dt)
+    s.speed = MathUtils.damp(s.speed, target, s.boosting ? 8 : 4.5, dt)
     s.vel.set(0, 0, -s.speed).applyQuaternion(s.rot)
     s.pos.addScaledVector(s.vel, dt)
   }

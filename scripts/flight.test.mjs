@@ -10,7 +10,7 @@ const server = await createServer({
 const { Flight } = await server.ssrLoadModule('/src/flight.ts')
 const { Input } = await server.ssrLoadModule('/src/input.ts')
 const { insideHull } = await server.ssrLoadModule('/src/combatHull.ts')
-const { GALACTICA, BASESTAR, EXIT } = await server.ssrLoadModule('/src/shared.ts')
+const { GALACTICA, GALACTICA_ROT, BASESTAR, EXIT } = await server.ssrLoadModule('/src/shared.ts')
 await server.close()
 
 const coast = { pitch: 0, yaw: 0, roll: 0, throttle: 0, turbo: false, fire: false }
@@ -19,7 +19,9 @@ function launch(flight) {
   assert.equal(flight.state.phase, 'launch')
   flight.step(1, coast)
   assert.equal(flight.state.pos.z, 0)
-  flight.step(2.52, coast)
+  flight.step(3.21, coast)
+  assert.equal(flight.state.phase, 'launch')
+  flight.step(0.06, coast)
   assert.equal(flight.state.phase, 'flight')
   assert.ok(flight.state.pos.z <= -EXIT)
 }
@@ -27,9 +29,9 @@ function launch(flight) {
 test('capital ship collisions include both pods and leave the launch corridor open', () => {
   assert.ok(insideHull(GALACTICA))
   assert.ok(insideHull(BASESTAR))
-  for (const dx of [590, -590]) {
-    assert.ok(insideHull(GALACTICA.clone().add(new Vector3(dx, 0, 0))))
-    assert.ok(!insideHull(GALACTICA.clone().add(new Vector3(dx, 160, 0))))
+  for (const dx of [445, -445]) {
+    assert.ok(insideHull(GALACTICA.clone().add(new Vector3(dx, 0, 0).applyQuaternion(GALACTICA_ROT))))
+    assert.ok(!insideHull(GALACTICA.clone().add(new Vector3(dx, 160, 0).applyQuaternion(GALACTICA_ROT))))
   }
   assert.ok(!insideHull(new Vector3(0, 0, -EXIT - 1)))
   for (const hull of [GALACTICA, BASESTAR]) {
@@ -140,4 +142,54 @@ test('brief keyboard taps survive between frames and release on the next tick', 
   }
   assert.deepEqual(input.read(), { pitch: 1, yaw: -1, roll: -1, throttle: 1, fire: false, turbo: true })
   assert.deepEqual(input.read(), coast)
+})
+
+test('short taps adjust aim while sustained yaw banks, turns, then levels', () => {
+  const flight = new Flight(() => {})
+  launch(flight)
+  const s = flight.state
+  const forward = () => new Vector3(0, 0, -1).applyQuaternion(s.rot)
+  const up = () => new Vector3(0, 1, 0).applyQuaternion(s.rot)
+  flight.step(.06, { ...coast, yaw: 1 })
+  assert.ok(forward().x < -.01)
+  flight.step(.1, coast)
+  const settled = forward()
+  assert.ok(settled.x > -.08)
+  flight.step(.15, coast)
+  assert.ok(forward().angleTo(settled) < .002)
+  flight.step(.65, { ...coast, yaw: 1 })
+  assert.ok(up().angleTo(new Vector3(0, 1, 0)) > .6)
+  assert.ok(forward().angleTo(settled) > .95)
+  flight.step(.6, coast)
+  assert.ok(up().angleTo(new Vector3(0, 1, 0)) < .01)
+})
+
+test('the opening Raider is within twin-gun reach on the launch heading', () => {
+  const flight = new Flight(() => {})
+  launch(flight)
+  flight.step(.8, { ...coast, fire: true })
+  assert.ok(flight.state.kills >= 1)
+  assert.ok(flight.state.shots > 0)
+  assert.equal(flight.state.shots % 2, 0)
+})
+
+test('two rapid trigger taps discharge two pairs, then stop', () => {
+  const flight = new Flight(() => {})
+  launch(flight)
+  for (const fire of [true, false, true, false]) flight.step(1 / 60, { ...coast, fire })
+  flight.step(.4, coast)
+  assert.equal(flight.state.shots, 4)
+})
+
+test('digital pitch and yaw can track and clear contacts even at ten input samples per second', () => {
+  const flight = new Flight(() => {})
+  launch(flight)
+  const s = flight.state
+  const axis = error => Math.abs(error) > .06 ? Math.sign(error) : 0
+  for (let i = 0; i < 300 && s.phase === 'flight'; i++) {
+    const aim = s.lead.clone().sub(s.pos).applyQuaternion(s.rot.clone().invert()).normalize()
+    const yaw = axis(Math.atan2(-aim.x, -aim.z))
+    flight.step(.1, { ...coast, pitch: axis(aim.y), yaw, fire: true })
+  }
+  assert.equal(s.phase, 'clear')
 })

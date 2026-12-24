@@ -63,8 +63,8 @@ function dust() {
       const knots = fbm(x * 2.2 + blur, w * 3.2 - blur * 0.6, 7)
       const l = fbm(x * 4 + knots * 0.68, w * 5 + blur, 5)
       const density = Math.max(0, 0.55 + knots + 0.53 * l + blur * 0.18)
-      const smoke = band * density * density * (1.2 - Math.abs(l))
-      const glow = Math.exp(-17 * (y + 0.055 * l) ** 2) * density
+      const smoke = .57 * band * density * density * (1.2 - Math.abs(l))
+      const glow = .57 * Math.exp(-17 * (y + 0.055 * l) ** 2) * density
       const rose = Math.max(0, blur * 0.76 + knots * 0.34)
       r += 9 * band + smoke * (19 + 95 * rose) + glow * 11
       g += 14 * band + smoke * (35 + 32 * rose) + glow * 18
@@ -157,9 +157,9 @@ function moon() {
     blendSrc: T.SrcAlphaFactor,
     blendDst: T.OneMinusSrcAlphaFactor,
   })
-  const obj = new T.Mesh(new T.PlaneGeometry(3200, 3200), mat)
+  const obj = new T.Mesh(new T.PlaneGeometry(2750, 2750), mat)
   obj.renderOrder = -8
-  obj.position.set(-0.51, 0.19, -1).setLength(9000)
+  obj.position.set(0.60, 0.25, -1).setLength(9000)
   obj.lookAt(0, 0, 0)
   return obj
 }

@@ -31,7 +31,7 @@ const finish = {
       vec2 p = uv0 * 2. - 1.;
       float edge = smoothstep(.23,1.65,dot(p,p));
       color *= 1. - edge * .32;
-      color += edge * (vec3(1.,.055,.02)*damage + vec3(.04,.3,.95)*boost*.28);
+      color += edge * (vec3(.32,.028,.01)*damage + vec3(.04,.3,.95)*boost*.28);
       color += vec3(.52,.79,1.)*flash;
       if(film) {
         vec3 flare=vec3(0.);
@@ -56,6 +56,7 @@ const finish = {
 
 export class Post {
   private composer: EffectComposer
+  get renderer() { return this.composer.renderer }
   private bloom = new UnrealBloomPass(new T.Vector2(1,1), .4, .35, .86)
   private output = new ShaderPass(finish)
 
@@ -69,10 +70,20 @@ export class Post {
     this.composer.addPass(this.output)
   }
 
+  prime(scene:T.Scene,camera:T.Camera) {
+    const renderer=this.composer.renderer
+    const target=new T.WebGLRenderTarget(64,40,{type:T.HalfFloatType})
+    renderer.setRenderTarget(target)
+    renderer.render(scene,camera)
+    renderer.setRenderTarget(null)
+    target.dispose()
+  }
+
   resize(scale: number) {
     const w = Math.round(innerWidth*scale), h = Math.round(innerHeight*scale)
     this.composer.renderer.setSize(w,h,false)
     this.composer.setSize(w,h)
+    this.bloom.enabled = scale>=.72
     this.bloom.setSize(w*.58,h*.58)
   }
 
@@ -83,7 +94,7 @@ export class Post {
     u.damage.value = damage
     u.flash.value = flash
     u.boost.value = boost
-    this.bloom.strength = film ? .65 : .4
+    this.bloom.strength = film ? .54 : .29
     this.composer.render()
   }
 }

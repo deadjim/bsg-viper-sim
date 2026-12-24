@@ -1,7 +1,14 @@
 import { MathUtils, Matrix4, Quaternion, Vector3 } from 'three'
-import { BASESTAR, GALACTICA } from './shared'
+import { BASESTAR, GALACTICA_POD as pod } from './shared'
 import { insideHull } from './combatHull'
 import type { Bolt, Effect, Raider, Ship, State } from './shared'
+
+// Use the same convergence cone for the guns and director.
+export function inFiringCone(s: State) {
+  if (!s.lead) return false
+  ahead.set(0, 0, -1).applyQuaternion(s.rot)
+  return offset.subVectors(s.lead, s.pos).normalize().dot(ahead) > 0.991
+}
 
 const GUN_SPEED = 520
 const RAIDER_GUN_SPEED = 228
@@ -9,7 +16,6 @@ const UP = new Vector3(0, 1, 0)
 const PITCH = new Vector3(1, 0, 0)
 const ROLL = new Vector3(0, 0, 1)
 const origin = new Vector3()
-const pod = GALACTICA.clone().add(new Vector3(575, 0, -620))
 const ahead = new Vector3()
 const offset = new Vector3()
 const aim = new Vector3()
@@ -46,6 +52,8 @@ export class Combat {
   private pilots: Pilot[] = []
   private expiry = new WeakMap<Bolt, number>()
   private cooldown = 0
+  private triggerHeld = false
+  private bufferedShot = 0
   private recharge = 0
   private elapsed = 0
   private lead = new Vector3()
@@ -54,12 +62,13 @@ export class Combat {
 
   spawn(s: State) {
     this.pilots.length = 0
-    this.elapsed = this.cooldown = this.recharge = 0
+    this.elapsed = this.cooldown = this.bufferedShot = this.recharge = 0
+    this.triggerHeld = false
     // Lead section is already on final approach, following sections peel off
     // from the bearing of the Basestar to strafe Galactica's forward flight pod.
     const formation = [
-      [-15, 8, -374], [80, 37, -426], [-114, 43, -451],
-      [164, -21, -512], [-195, 12, -572], [50, 82, -595],
+      [13, 10, -227], [74, 37, -268], [-107, 43, -391],
+      [164, 5, -428], [126, 109, -465], [50, 82, -595],
     ]
     const count = Math.min(10, s.wave + 4)
     for (let id = 0; id < count; id++) {
@@ -82,7 +91,15 @@ export class Combat {
     if (this.recharge < 0) s.shield = Math.min(1, s.shield + dt * 0.06)
     for (const r of s.raiders) this.moveRaider(s, r, dt)
     this.selectTarget(s)
-    if (fire && this.cooldown <= 0) this.shoot(s)
+    // Remember a new trigger pull during the previous pair's recycle time.
+    // Holding the trigger still stops immediately on release.
+    if (fire && !this.triggerHeld) this.bufferedShot = .15
+    this.triggerHeld = fire
+    this.bufferedShot -= dt
+    if ((fire || this.bufferedShot > 0) && this.cooldown <= 0) {
+      this.shoot(s)
+      this.bufferedShot = 0
+    }
     for (let i = s.bolts.length - 1; i >= 0; i--) {
       const bolt = s.bolts[i]
       bolt.pos.addScaledVector(bolt.vel, dt)
@@ -106,7 +123,7 @@ export class Combat {
     p.evade -= dt
     // Break off at the merge. Hold course long enough to clear the player before turning.
     if (range < 76 && !p.attackPod && p.evade < -0.9) p.evade = 1.8 + r.id * 0.1
-    if (p.attackPod && (r.pos.z > -376 || this.elapsed > 7.5)) {
+    if (p.attackPod && (r.pos.distanceToSquared(pod) < 160 ** 2 || this.elapsed > 5.5)) {
       p.attackPod = false
       p.evade = 1.3
     }
@@ -161,9 +178,8 @@ export class Combat {
   }
 
   private shoot(s: State) {
-    this.cooldown = 0.154
-    const assisted = s.lead && offset.subVectors(s.lead, s.pos).normalize().dot(ahead) > 0.991
-    if (assisted && s.lead) aim.copy(s.lead)
+    this.cooldown = 0.139
+    if (inFiringCone(s) && s.lead) aim.copy(s.lead)
     else aim.copy(s.pos).addScaledVector(ahead, 280)
     for (const side of [-1, 1]) {
       const muzzle = new Vector3(side * 3, -0.55, -2.6).applyQuaternion(s.rot).add(s.pos)

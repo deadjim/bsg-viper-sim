@@ -2,184 +2,319 @@ import * as T from 'three'
 import type { State } from './shared'
 
 type Ctx = CanvasRenderingContext2D
-const gold = '#ffb33d', white = '#e9f5ec', green = '#7fffc5', sky = '#6ee9ff'
+export type Painter = (c: Ctx, s: State) => void
+const amber = '#ffad47',
+  white = '#d5d6c9',
+  red = '#ff4320'
+const rotation = new T.Euler()
 
-// Separate phosphor faces let the clock, scopes and mechanical needles update
-// independently of the renderer's frame rate.
-export function screen(group: T.Group, x: number, y: number, w: number, h: number,
-    px: number, py: number, round: boolean, draw: (ctx: Ctx, s: State) => void, stamp?: (s: State) => number) {
+// Paint each instrument at twice the nominal screen resolution. A static face
+// only uploads once, even when it moves with its lever or flight stick.
+export function screen(
+  group: T.Group,
+  x: number,
+  y: number,
+  z: number,
+  w: number,
+  h: number,
+  draw: Painter,
+  dynamic = true
+) {
   const canvas = document.createElement('canvas')
-  canvas.width = px
-  canvas.height = py
-  const ctx = canvas.getContext('2d')!
+  canvas.width = w * 2
+  canvas.height = h * 2
+  const c = canvas.getContext('2d', { willReadFrequently: true })!
+  c.scale(2, 2)
   const tex = new T.CanvasTexture(canvas)
   tex.colorSpace = T.SRGBColorSpace
   tex.generateMipmaps = false
   tex.minFilter = T.LinearFilter
-  const mat = new T.MeshBasicMaterial({ map: tex })
-  mat.color.setScalar(1.42)
-  const panel = new T.Mesh(round ? new T.CircleGeometry(.5, 64) : new T.PlaneGeometry(), mat)
-  panel.position.set(x, y, 0)
-  panel.scale.set(w, h, 1)
+  const mat = new T.MeshBasicMaterial({ map: tex, transparent: true })
+  mat.color.setScalar(1.36)
+  const panel = new T.Mesh(new T.PlaneGeometry(w, h), mat)
+  if (dynamic) panel.userData.display = canvas
+  panel.position.set(x, y, z)
   group.add(panel)
-  let lastStamp: number | undefined
+  let updated = false
   return (s: State) => {
-    if (stamp) {
-      const value = stamp(s)
-      if (value === lastStamp) return
-      lastStamp = value
-    }
-    ctx.save()
-    draw(ctx, s)
-    ctx.restore()
-    tex.needsUpdate = true
+    if (!dynamic && updated) return
+    c.clearRect(0, 0, w, h)
+    c.save()
+    draw(c, s)
+    c.restore()
+    tex.needsUpdate = updated = true
   }
 }
 
-function line(c: Ctx, x: number, y: number, u: number, v: number, clr: string, w = 1) {
-  c.lineWidth = w
-  c.strokeStyle = clr
+function line(c: Ctx, color: string, width: number, ...pts: number[]) {
+  c.strokeStyle = color
+  c.lineWidth = width
   c.beginPath()
-  c.moveTo(x, y)
-  c.lineTo(u, v)
+  c.moveTo(pts[0], pts[1])
+  for (let i = 2; i < pts.length; i += 2) c.lineTo(pts[i], pts[i + 1])
   c.stroke()
 }
-
-function label(c: Ctx, txt: string, x: number, y: number, size: number, clr: string) {
+export function label(c: Ctx, txt: string, x: number, y: number, size = 10, color = white) {
+  c.textAlign = 'center'
   c.font = 'bold ' + size + 'px monospace'
-  c.fillStyle = clr
+  c.fillStyle = color
   c.fillText(txt, x, y)
 }
 
-function scanlines(c: Ctx, w: number, h: number) {
-  c.fillStyle = '#00070b32'
-  for (let i = 0; i < h; i += 4) c.fillRect(0, i, w, 1)
-}
-
-export function telemetry(left: boolean) {
-  return (c: Ctx, s: State) => {
-    const crt = c.createRadialGradient(158, 128, 45, 165, 116, 214)
-    crt.addColorStop(0, left ? '#231604' : '#032120')
-    crt.addColorStop(1, '#050907')
-    c.fillStyle = crt
-    c.fillRect(0, 0, 384, 248)
-    const values = left ? [s.throttle, s.boost] : [s.shield, s.hull]
-    const names = left ? ['THROTTLE', 'TURBO'] : ['SHIELD', 'HULL']
-    for (let j = 0; j < 2; j++) {
-      const value = values[j]
-      const y = j * 113 + 17
-      const shade = left ? j ? sky : gold : value < .3 ? '#ff4326' : j ? green : sky
-      c.shadowBlur = 8
-      c.shadowColor = shade
-      c.textAlign = 'left'
-      label(c, names[j], 16, y + 44, 34, shade)
-      c.textAlign = 'right'
-      label(c, Math.round(value * 100) + '%', 368, y + 44, 44, shade)
-      for (let i = 0; i < 24; i++) {
-        c.fillStyle = value > i / 24 ? shade : shade + '32'
-        c.shadowBlur = value > i / 24 ? 7 : 0
-        c.fillRect(17 + i * 14.7, y + 61, 11, 28)
-      }
-      c.shadowBlur = 0
-      line(c, 17, y + 100, 367, y + 100, shade + '90', 2)
-    }
-    scanlines(c, 384, 248)
-  }
-}
-
-export function dial(index: number) {
-  return (c: Ctx, s: State) => {
-    c.fillStyle = '#060f14'
-    c.fillRect(0, 0, 256, 256)
-    c.translate(128, 128)
-    c.textAlign = 'center'
-    const value = [s.speed / 250, .1 + s.throttle * .79, s.shield, s.hull][index]
-    const tint = index >= 2 ? green : gold
-    const angle = (i: number) => Math.PI * (i * 1.5 - 1.25)
-    for (let i = 0; i <= 40; i++) {
-      const major = i % 5 === 0
-      c.save()
-      c.rotate(angle(i / 40))
-      line(c, 0, -121, 0, major ? -97 : -107, i >= 36 && index < 2 ? '#ff5620' : white, major ? 6 : 3)
-      c.restore()
-      if (major) {
-        const a = angle(i / 40)
-        label(c, String(i / 5), 79 * Math.sin(a), 9 - 79 * Math.cos(a), 23, white)
-      }
-    }
-    c.shadowBlur = 5
-    c.shadowColor = tint
-    label(c, ['VEL', 'RPM', 'DEF', 'SYS'][index], 0, 52, 24, tint)
-    c.rotate(angle(Math.max(.024, Math.min(1, value))))
-    line(c, 0, 26, 0, -103, '#ff732e', 8)
-    line(c, 0, 13, 0, -95, '#ffdcc4', 2)
-    c.fillStyle = '#b1c1ca'
-    c.beginPath()
-    c.arc(0, 0, 16, 0, Math.PI * 2)
-    c.fill()
-  }
-}
-
-const delta = new T.Vector3(), inverse = new T.Quaternion()
-
-export function radar(c: Ctx, s: State) {
-  const tau = Math.PI * 2
-  c.translate(192, 192)
-  const face = c.createRadialGradient(-30, -60, 0, 0, 0, 195)
-  face.addColorStop(0, '#063d30')
-  face.addColorStop(.78, '#03291e')
-  face.addColorStop(1, '#000805')
-  c.fillStyle = face
-  c.fillRect(-192, -192, 384, 384)
-  for (const r of [39, 78, 117, 156, 185]) {
-    c.beginPath()
-    c.arc(0, 0, r, 0, tau)
-    c.strokeStyle = r === 185 ? green : '#34cf86ba'
-    c.lineWidth = r === 185 ? 3 : 2
-    c.stroke()
-  }
-  for (let i = 0; i < 72; i++) {
-    c.rotate(tau / 72)
-    line(c, 0, -181, 0, i % 6 ? -174 : -163, green, i % 6 ? 2 : 4)
-    if (!(i % 9)) line(c, 0, -156, 0, -9, '#61eca097', 2)
-  }
+function digits(c: Ctx, n: number, x: number, y: number, w: number) {
   c.save()
-  c.rotate(s.time * 1.2)
-  const sweep = c.createConicGradient(-Math.PI / 2, 0, 0)
-  sweep.addColorStop(.81, '#48ff8100')
-  sweep.addColorStop(1, '#48ff819c')
-  c.beginPath()
-  c.arc(0, 0, 157, 0, tau)
-  c.fillStyle = sweep
-  c.fill()
-  line(c, 0, 0, 0, -157, '#a3ffb6', 3)
+  c.translate(x, y)
+  c.scale(w / 10, w / 10)
+  for (const numeral of Math.round(n).toString().padStart(3, '0')) {
+    const mask = [63, 6, 91, 79, 102, 109, 125, 7, 127, 111][Number(numeral)]
+    c.shadowColor = '#ff5b00'
+    c.shadowBlur = 8
+    const end = [
+      [0, 0, 8, 0],
+      [9, 1, 9, 8],
+      [9, 10, 9, 17],
+      [8, 18, 0, 18],
+      [-1, 17, -1, 10],
+      [-1, 8, -1, 1],
+      [0, 9, 8, 9],
+    ]
+    end.forEach((p, i) => line(c, mask & (1 << i) ? '#ffc062' : '#32190d', 1.9, ...p))
+    c.translate(15, 0)
+  }
   c.restore()
-  c.shadowBlur = 8
-  c.shadowColor = green
-  c.textAlign = 'center'
-  for (const [txt, x, y] of [['0', 0, -132], ['90', 133, 7], ['180', 0, 146], ['270', -131, 7]] as const)
-    label(c, txt, x, y, 22, green)
-  line(c, -11, 11, 0, -10, white, 5)
-  line(c, 11, 11, 0, -10, white, 5)
-  inverse.copy(s.rot).invert()
-  for (const r of s.raiders) {
-    if (r.hp <= 0) continue
-    delta.subVectors(r.pos, s.pos).applyQuaternion(inverse)
-    const dist = delta.length()
-    const k = 149 / (dist + 350)
-    const x = delta.x * k, base = delta.z * k, y = base - delta.y * k * .58
-    line(c, x - 6, base, x + 6, base, gold, 2)
-    line(c, x, base, x, y, gold, 3)
-    c.shadowColor = '#ff6113'
-    c.fillStyle = gold
-    c.fillRect(x - 6, y - 6, 12, 12)
-    if (s.target === r) {
-      c.strokeStyle = white
-      c.lineWidth = 2
-      c.strokeRect(x - 13, y - 13, 26, 26)
+}
+
+// Darkened edge of the ball and a curved reflection on the cover glass.
+function glass(c: Ctx) {
+  c.save()
+  c.beginPath()
+  c.arc(0, 0, 62, 0, 2 * Math.PI)
+  c.clip()
+  const shade = c.createRadialGradient(6, -10, 7, 0, 0, 62)
+  shade.addColorStop(0, '#d8ebff0e')
+  shade.addColorStop(0.5, '#00001115')
+  shade.addColorStop(0.87, '#02051258')
+  shade.addColorStop(1, '#000000db')
+  c.fillStyle = shade
+  c.fillRect(-62, -62, 124, 124)
+  const reflection = c.createRadialGradient(-36, -23, 2, -34, -15, 52)
+  reflection.addColorStop(0, '#d4e6ff2a')
+  reflection.addColorStop(1, '#d4e6ff00')
+  c.fillStyle = reflection
+  c.beginPath()
+  c.ellipse(-21, -22, 53, 29, -0.63, 0, 2 * Math.PI)
+  c.fill()
+  c.restore()
+}
+
+export function hsi(c: Ctx, s: State) {
+  rotation.setFromQuaternion(s.rot, 'YXZ')
+  const a = -rotation.y
+  c.fillStyle = '#0c0c0c'
+  c.fillRect(0, 0, 154, 154)
+  digits(c, Math.round(360 + (a * 180) / Math.PI) % 360, 11, 4, 9)
+  digits(c, s.speed, 109, 4, 9)
+  label(c, 'HDG', 30, 30, 8, amber)
+  label(c, 'VEL', 128, 30, 8, amber)
+  c.translate(77, 89)
+  c.save()
+  c.rotate(-a)
+  for (let i = 0; i < 72; i++) {
+    line(c, white, i % 6 ? 1 : 2, 0, -61, 0, i % 2 ? -57 : -54)
+    if (i % 6 === 0) label(c, String(['N', 3, 6, 'E', 12, 15, 'S', 21, 24, 'W', 30, 33][i / 6]), 0, -42, 12)
+    c.rotate(Math.PI / 36)
+  }
+  c.restore()
+  c.save()
+  if (s.lead) {
+    const t = s.lead.clone().sub(s.pos).applyQuaternion(s.rot.clone().invert())
+    c.rotate(Math.atan2(t.x, -t.z))
+  }
+  line(c, '#98cd32', 2, 0, 57, 0, -56, -4, -48, 4, -48, 0, -56)
+  line(c, '#98cd32', 2, -5, 55, -5, 40, 5, 40, 5, 55)
+  line(c, '#de341f', 2, -4, 24, 4, 24, 0, 18, -4, 24)
+  line(c, '#de341f', 1.5, -4, -23, 4, -23, 4, -15, -4, -15, -4, -23)
+  for (let i = -2; i < 3; i++) line(c, white, 2, i * 12, -2, i * 12, 2)
+  c.restore()
+  glass(c)
+  line(c, '#b92716', 2, 65, 0, 74, -4, 74, 4, 65, 0)
+  line(c, '#92c527', 1.5, -65, 12, -70, 8, -70, 16, -65, 12)
+  line(c, amber, 2, 0, -21, 0, 16, -8, 17, 8, 17)
+  line(c, amber, 2, -20, 1, 0, -5, 20, 1)
+  line(c, red, 3, -3, -63, 0, -59, 3, -63)
+  line(c, '#808280', 1, 60, 20, 70, 20, 70, -20, 60, -20)
+}
+
+export function director(c: Ctx, s: State) {
+  rotation.setFromQuaternion(s.rot, 'YXZ')
+  c.fillStyle = '#0b0c10'
+  c.fillRect(0, 0, 154, 154)
+  c.translate(77, 73)
+  c.save()
+  c.beginPath()
+  c.arc(0, 0, 61, 0, Math.PI * 2)
+  c.clip()
+  c.rotate(rotation.z)
+  c.translate(0, rotation.x * 84)
+  c.fillStyle = '#16345a'
+  c.fillRect(-70, -240, 140, 240)
+  line(c, white, 1, -65, 0, 65, 0)
+  for (let i = -9; i <= 9; i++)
+    if (i) {
+      const w = i % 2 === 0 ? 20 : 9
+      line(c, white, 1, -w, 14 * i, w, 14 * i)
+      if (i % 2 === 0) label(c, String(Math.abs(i) * 10), -w - 10, i * 14 + 3, 8)
+    }
+  c.restore()
+  glass(c)
+  for (let i = -6; i <= 6; i++) {
+    c.save()
+    c.rotate((i * Math.PI) / 12)
+    line(c, white, i % 2 ? 1 : 2, 0, -70, 0, i % 2 ? -66 : -63)
+    c.restore()
+  }
+  line(c, white, 3, -3, -71, 0, -67, 3, -71)
+  line(c, amber, 3, -53, 0, -9, 0, 0, 6, 9, 0, 53, 0)
+  line(c, '#c54224', 2, -33, -5, 33, -5)
+  line(c, '#9bcd65', 1, 3, -26, 3, 32)
+  for (const sign of [-1, 1]) line(c, white, 3, sign * 72, -3, sign * 63, 0, sign * 72, 3)
+  line(c, red, 4, 69, 9, 69, 31)
+  line(c, red, 3, -39, 53, -26, 58)
+  c.beginPath()
+  c.roundRect(-27, 62, 54, 16, 6)
+  c.fillStyle = '#010101'
+  c.fill()
+  c.strokeStyle = '#404044'
+  c.lineWidth = 1
+  c.stroke()
+  line(c, '#aa9e8b', 3, -22, 68, -11, 69, 11, 69, 22, 68)
+  for (let i = -3; i < 4; i++) line(c, '#77746c', 1, i * 7, 70, i * 7, 74)
+  line(c, white, 2, 0, 65, 0, 74)
+}
+
+export function scope(c: Ctx, s: State) {
+  const phosphor = '#87bfff'
+  const glow = c.createRadialGradient(119, 69, 0, 119, 77, 154)
+  glow.addColorStop(0, '#103865')
+  glow.addColorStop(0.7, '#062443')
+  glow.addColorStop(1, '#01081b')
+  c.beginPath()
+  c.roundRect(0, 0, 248, 142, 16)
+  c.clip()
+  c.fillStyle = glow
+  c.fillRect(0, 0, 248, 142)
+  for (let i = 0; i < 15; i++) line(c, '#5390df55', 0.6, i * 18 + 7, 0, i * 18 + 7, 142)
+  for (let i = 0; i < 8; i++) line(c, '#5390df55', 0.6, 0, i * 18 + 8, 248, i * 18 + 8)
+  const t = s.target
+  c.shadowBlur = 5
+  c.shadowColor = '#118aff'
+  label(c, 'CYLON RAIDER', 53, 22, 11, phosphor)
+  label(c, t ? 'TRACK   ' + String(t.id + 1).padStart(2, '0') : 'STANDBY', 48, 45, 10, phosphor)
+  label(
+    c,
+    'RNG  ' + (t ? String(Math.round(t.pos.distanceTo(s.pos))).padStart(4, '0') : '----'),
+    48,
+    60,
+    10,
+    phosphor
+  )
+  label(c, 'SCT     ' + String(s.raiders.length).padStart(2, '0'), 48, 75, 10, phosphor)
+  for (const sign of [-1, 1]) {
+    c.save()
+    c.translate(165, 47)
+    c.scale(sign, 1)
+    const path = (...p: number[]) => line(c, phosphor, 1, ...p)
+    path(
+      0,
+      -36,
+      13,
+      -36,
+      13,
+      -30,
+      26,
+      -30,
+      43,
+      -24,
+      54,
+      -15,
+      59,
+      -4,
+      59,
+      9,
+      49,
+      21,
+      39,
+      27,
+      28,
+      29,
+      15,
+      29,
+      15,
+      35,
+      0,
+      35
+    )
+    path(0, -24, 8, -24, 13, -12, 13, -5, 0, -5)
+    path(0, -30, 11, -30, 18, -8, 18, 12, 12, 27, 12, 33)
+    path(0, 4, 8, 4, 10, 24, 0, 24)
+    path(25, -29, 25, 28, 32, 28, 32, -27, 25, -29, 25, -36)
+    path(40, -24, 40, 24, 37, 26, 37, -25)
+    for (let i = -20; i < 25; i += 7) path(26, i, 31, i, 31, i + 3, 26, i + 3)
+    for (let i = 0; i < 3; i++) path(0, 7 + i * 5, 8, 7 + i * 5)
+    path(0, 45, 11, 45, 17, 51, 43, 57, 57, 65, 63, 71, 14, 71, 14, 75, 0, 75)
+    path(0, 52, 9, 52, 14, 63, 0, 63)
+    path(15, 53, 24, 58, 27, 70, 34, 70, 28, 56)
+    path(39, 57, 45, 70, 52, 70, 45, 60)
+    // Bridge mullions, longitudinal gun bays and paired rear drives.
+    c.shadowBlur = 0
+    const fine = (...p: number[]) => line(c, '#71b7ff', 0.78, ...p)
+    for (let i = 0; i < 4; i++) fine(0, -20 + 4 * i, 8 + i, -20 + 4 * i)
+    fine(3, -24, 5, -5, 9, -5, 7, -24)
+    fine(0, -1, 13, -1, 13, 4, 18, 7)
+    fine(19, -28, 22, -28, 22, 23, 16, 23, 19, 10, 19, -28, 16, -28, 16, -19)
+    fine(2, 25, 2, 32, 8, 32, 8, 25, 2, 25)
+    fine(46, -7, 53, -1, 46, 7, 46, -7)
+    fine(10, 8, 14, 8, 14, 16, 10, 16)
+    fine(0, 56, 10, 56, 10, 59, 0, 59)
+    fine(4, 52, 5, 63, 10, 64, 10, 70, 3, 70, 3, 64)
+    fine(17, 61, 22, 61, 22, 66, 17, 66, 17, 61)
+    fine(35, 65, 41, 65)
+    fine(46, 62, 53, 62)
+    c.restore()
+  }
+  c.shadowBlur = 0
+  c.fillStyle = '#00071d45'
+  for (let y = 0; y < 142; y += 3) c.fillRect(0, y, 248, 0.9)
+  c.fillStyle = '#b7dfff13'
+  c.fillRect(0, ((s.time * 42) % 153) - 11, 248, 10)
+}
+
+export function spectrum(c: Ctx, s: State) {
+  c.fillStyle = '#0e0b09'
+  c.fillRect(0, 0, 200, 85)
+  const pos = 11.5 + Math.sin(s.time * 5) * 11.5
+  for (let i = 0; i < 24; i++) {
+    const d = Math.abs(pos - i)
+    c.shadowColor = red
+    c.shadowBlur = d < 4 ? 12 : 0
+    c.fillStyle = d < 1.2 ? '#ffab39' : d < 4 ? red : d < 6 ? '#97210a' : '#42150d'
+    c.fillRect(5 + i * 8, 5, 6, 13)
+    c.shadowBlur = 0
+    const a = 2 + 6 * Math.sin(i * 0.34 + s.time * 2) ** 2 + 2 * Math.cos(s.time * 7 + i) ** 2
+    for (let j = 0; j < 9; j++) {
+      c.fillStyle = j < a ? (j < 6 ? amber : red) : '#352216'
+      c.fillRect(6 + i * 8, 77 - j * 5, 5, 3)
     }
   }
-  c.translate(-192, -192)
-  c.shadowBlur = 0
-  scanlines(c, 384, 384)
+}
+
+export function status(c: Ctx, s: State) {
+  c.fillStyle = '#130f0c'
+  c.fillRect(0, 0, 200, 85)
+  ;[s.shield, s.hull, s.throttle, s.boost].forEach((v, i) => {
+    const x = (i % 2) * 100,
+      y = i > 1 ? 42 : 0
+    label(c, ['SHLD', 'HULL', 'THR', 'BST'][i], x + 22, y + 25, 12, v < 0.3 && i < 2 ? red : white)
+    digits(c, 100 * v, x + 47, y + 11, 10)
+  })
 }

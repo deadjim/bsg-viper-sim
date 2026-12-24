@@ -1,0 +1,23 @@
+import { chromium } from 'playwright'
+const url = 'https://deadjim.github.io/bsg-viper-sim/'
+const browser = await chromium.launch({ executablePath: '/usr/bin/google-chrome', args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader'] })
+const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+const errors = []
+page.on('console', m => { if (m.type() === 'error') errors.push(m.text()) })
+page.on('pageerror', e => errors.push(String(e)))
+page.on('requestfailed', r => errors.push('requestfailed ' + r.url()))
+const resp = await page.goto(url, { waitUntil: 'load' })
+console.log('HTTP', resp.status())
+await page.waitForSelector('canvas')
+await page.waitForTimeout(3000)
+await page.screenshot({ path: 'screenshots/live-launch-tube.png' })
+await page.keyboard.press('Space')
+await page.waitForTimeout(9000)
+await page.screenshot({ path: 'screenshots/live-space-combat.png' })
+await page.keyboard.press('g')
+await page.waitForTimeout(800)
+await page.screenshot({ path: 'screenshots/live-film-mode.png' })
+const webgl = await page.evaluate(() => { const c = document.querySelector('canvas'); return !!(c && (c.getContext('webgl2') || c.getContext('webgl'))) })
+console.log('canvas present, webgl context:', webgl)
+console.log('errors:', errors.length, errors)
+await browser.close()
