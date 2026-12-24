@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#080d14">
+  <link rel="icon" href="data:,">
+  <title>Viper Mk I · Battlestar Galactica Flight Simulator</title>
+  <script type="module" crossorigin src="./assets/index-EcFP0nKS.js"></script>
+  <link rel="modulepreload" crossorigin href="./assets/math-geometry-DjgWxFR3.js">
+  <link rel="modulepreload" crossorigin href="./assets/renderer-CJqcn-pf.js">
+  <link rel="stylesheet" crossorigin href="./assets/index-DiyOSDuB.css">
+</head>
+<body>
+  <canvas id="view" aria-label="Viper flight simulator"></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div id="shade"></div>
+  <header>
+    <div id="station">
+      <svg viewBox="0 0 74 36" width="70" fill="currentColor" aria-hidden="true">
+        <path id="feather" d="M0 5h25l-3 5H5zm7 7h14l3 5H12zm7 7h11l3 5h-9z"/>
+        <use href="#feather" transform="translate(74) scale(-1 1)"/>
+        <path d="M31 3h12l7 10-13 20-13-20z" stroke="currentColor" fill="none" stroke-width="2.5"/>
+        <path d="m37 6 8 13-8-5-8 5zm0 10 3 3-3 7-3-7z"/>
+      </svg>
+      <div><b id="location">TUBE 01</b><span id="status">Standby</span></div>
+    </div>
+    <nav>
+      <button id="film" aria-pressed="false" title="Toggle 1978 Film Mode (G)">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M7 4v16M17 4v16M2 9h5m10 0h5M2 15h5m10 0h5"/></svg>
+        <span>1978 Film</span><i></i>
+      </button>
+      <button id="audio" aria-pressed="false" aria-label="Mute" title="Toggle sound (M)">
+        <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="help" title="Controls and pause (H)"><kbd>H</kbd> <span>Controls</span></button>
+    </nav>
+  </header>
+  <main id="menu">
+    <div id="identity">
+      <div class="series"><span></span>Battlestar Galactica<span></span></div>
+      <h1 aria-label="Viper">
+        <svg viewBox="0 0 594 102" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x2="0" y2="1">
+              <stop stop-color="#fffdf4"/><stop offset=".58" stop-color="#f4edd8"/>
+              <stop offset=".975" stop-color="#d5c6a8"/><stop offset="1" stop-color="#fff1c6"/>
+            </linearGradient>
+            <path id="letters" fill-rule="evenodd" d="
+              M0 1H41L76 71 110 1H149L95 101H55Z
+              M156 1H194V101H156Z
+              M209 1H316L333 17V54L315 70H247V101H209Z M247 25V46H292L296 42V29L292 25Z
+              M346 1H457V26H384V39H448V62H384V76H457V101H346Z
+              M470 1H571L588 17V51L572 65 593 101H551L532 69H507V101H470Z M507 25V45H547L551 41V29L547 25Z"/>
+            <clipPath id="cut"><use href="#letters"/></clipPath>
+          </defs>
+          <use href="#letters" fill="url(#metal)"/>
+          <g clip-path="url(#cut)">
+            <path fill="#141517" d="M0 79H594V102H0Z"/>
+            <path fill="#ffc462" d="M0 81H594V87H0Z"/>
+            <path fill="#ff8733" d="M0 89H594V94H0Z"/>
+            <path fill="#ee4728" d="M0 96H594V102H0Z"/>
+          </g>
+        </svg>
+      </h1>
+      <div class="subtitle">Mk I <em></em> Flight Simulator</div>
+    </div>
+    <div id="results" hidden><div class="series"><span></span>Combat report<span></span></div><h2></h2><p></p></div>
+    <div id="actions">
+      <div class="modes" role="group" aria-label="Control mode">
+        <button data-mode="keyboard" aria-pressed="true" title="Keyboard only">
+          <svg viewBox="0 0 26 22"><rect x="1" y="4" width="24" height="15" rx="2"/><path d="M5 8h.1M9 8h.1M13 8h.1M17 8h.1M21 8h.1M5 11.5h.1M9 11.5h.1M13 11.5h.1M17 11.5h.1M21 11.5h.1M8 15h10"/></svg>
+          Keyboard
+        </button>
+        <button data-mode="mouse" aria-pressed="false" title="Mouse and keyboard">
+          <svg viewBox="0 0 22 24"><rect x="4" y="1.5" width="14" height="21" rx="7"/><path d="M11 6v4"/></svg>
+          Mouse + Keys
+        </button>
+        <button data-mode="gamepad" aria-pressed="false">
+          <svg viewBox="0 0 26 22"><path d="M8 4h10q4 0 5 5l1.5 7q0 4-3 3l-5-4h-7l-5 4q-3 1-3-3L3 9q1-5 5-5Z"/><path d="M6 10h5M8.5 7.5v5M16 11h.2m3-3h.2"/></svg>
+          Gamepad
+        </button>
+      </div>
+      <button id="launch" class="primary">
+        <svg viewBox="0 0 28 22"><path d="m2 2 8 9-8 9h6l8-9-8-9zm10 0 8 9-8 9h6l8-9-8-9z"/></svg>
+        <span>Launch</span><kbd>Space</kbd>
+      </button>
+      <small id="pad"></small>
+    </div>
+  </main>
+  <section id="manual" hidden aria-label="Controls">
+    <div class="heading"><h2>Controls</h2><button id="close" aria-label="Close controls">×</button></div>
+    <div id="modesSlot"></div>
+    <dl id="keys"></dl>
+    <button class="primary" id="resume">Resume</button>
+  </section>
+</body>
+</html>
