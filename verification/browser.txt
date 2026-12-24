@@ -1,0 +1,14 @@
+
+> viper-sim@1.0.0 verify
+> node scripts/verify.mjs
+
+Chromium 157.0.8103.78 / WebGL2 canvas rendered / keyboard / film off
+Title, selector and launch button aligned
+verification/launch-tube.png
+Space: idle -> launch -> flight, 300 m traversed, 5 Raiders
+verification/cockpit-raiders.png
+W/S pitch, A/D yaw, Q/E roll: all 6 signed orientation changes passed
+R/F throttle, Space twin shots, Shift speed, FOV and boost drain passed
+G: 1978 Film Mode off -> on -> off
+C camera, M mute and H pause/resume passed
+Console errors: 0 / uncaught page errors: 0 / failed requests: 0

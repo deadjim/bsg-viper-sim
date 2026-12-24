@@ -1,0 +1,18 @@
+
+> viper-sim@1.0.0 test
+> node --test scripts/flight.test.mjs
+
+✔ capital ship collisions include both pods and leave the launch corridor open (3.234342ms)
+✔ a coasting Viper takes Raider fire, dies and relaunches fully repaired (23.966162ms)
+✔ following the lead indicator with twin guns clears a wave and unlocks more Raiders (5.951823ms)
+✔ mouse stick steers from center and releases guns and turbo without pointer lock (1.825155ms)
+✔ standard gamepad applies deadzones, triggers and single-press commands (0.536708ms)
+✔ brief keyboard taps survive between frames and release on the next tick (0.44592ms)
+ℹ tests 6
+ℹ suites 0
+ℹ pass 6
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 339.519155

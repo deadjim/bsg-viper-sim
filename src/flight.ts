@@ -1,0 +1,104 @@
+import { MathUtils, Quaternion, Vector3 } from 'three'
+import { EXIT } from './shared'
+import type { Controls, Effect, State } from './shared'
+import { Combat } from './combat'
+
+const X = new Vector3(1, 0, 0)
+const Y = new Vector3(0, 1, 0)
+const Z = new Vector3(0, 0, 1)
+const RELEASE = 0.32
+const LAUNCH_SECONDS = 3.5
+
+function initialState(): State {
+  return {
+    phase: 'idle', time: 0, launch: 0, pos: new Vector3(), rot: new Quaternion(),
+    vel: new Vector3(), throttle: 0, speed: 0, boosting: false, boost: 1,
+    shield: 1, hull: 1, wave: 1, kills: 0, shots: 0, raiders: [], bolts: [],
+    target: null, lead: null,
+  }
+}
+
+export class Flight {
+  readonly state = initialState()
+  private combat: Combat
+  private rates = new Vector3()
+  private delta = new Quaternion()
+  private bank = 0
+  private recharge = 0
+
+  constructor(private effect: Effect) {
+    this.combat = new Combat(effect)
+  }
+
+  launch() {
+    const s = this.state
+    if (s.phase === 'flight' || s.phase === 'launch') return
+    const advancing = s.phase === 'clear'
+    Object.assign(s, initialState(), {
+      phase: 'launch', time: s.time,
+      wave: advancing ? s.wave + 1 : 1,
+      kills: advancing ? s.kills : 0,
+    })
+    this.bank = this.recharge = 0
+    this.rates.setScalar(0)
+  }
+
+  step(dt: number, controls: Controls) {
+    // Substep on slower GPUs to keep rotation and bolt collisions frame-rate independent.
+    const steps = Math.ceil(dt * 90)
+    for (let i = 0; i < steps; i++) {
+      const tick = dt / steps
+      this.state.time += tick
+      if (this.state.phase === 'launch') this.catapult(tick)
+      else if (this.state.phase === 'flight') {
+        this.fly(tick, controls)
+        this.combat.step(this.state, tick, controls.fire)
+      }
+    }
+  }
+
+  private catapult(dt: number) {
+    const s = this.state
+    const held = s.launch < RELEASE
+    s.launch = Math.min(1, s.launch + dt / LAUNCH_SECONDS)
+    s.throttle = Math.min(0.54, s.launch * 1.6)
+    if (s.launch < RELEASE) return
+    if (held) this.effect('catapult', s.pos.clone())
+    const t = (s.launch - RELEASE) / (1 - RELEASE)
+    s.pos.z = -EXIT * t * t
+    s.speed = 2 * EXIT * t / (LAUNCH_SECONDS * (1 - RELEASE))
+    s.vel.z = -s.speed
+    if (s.launch === 1) {
+      s.phase = 'flight'
+      this.combat.spawn(s)
+    }
+  }
+
+  private fly(dt: number, input: Controls) {
+    const s = this.state
+    const rates = this.rates
+    rates.x = MathUtils.damp(rates.x, input.pitch * 1.65, 11, dt)
+    rates.y = MathUtils.damp(rates.y, input.yaw * 1.52, 11, dt)
+    rates.z = MathUtils.damp(rates.z, input.roll * 2.5, 10, dt)
+    // Take off the transient bank before steering so yaw alone makes a level turn.
+    // Manual roll rotates the pilot's persistent frame of reference.
+    s.rot.multiply(this.delta.setFromAxisAngle(Z, -this.bank))
+    s.rot.multiply(this.delta.setFromAxisAngle(Y, rates.y * dt))
+    s.rot.multiply(this.delta.setFromAxisAngle(X, rates.x * dt))
+    this.bank = MathUtils.damp(this.bank, rates.y * 0.32, 6, dt)
+    s.rot.multiply(this.delta.setFromAxisAngle(Z, this.bank + rates.z * dt)).normalize()
+
+    s.throttle = MathUtils.clamp(s.throttle + input.throttle * dt * 0.49, 0, 1)
+    this.recharge -= dt
+    s.boosting = input.turbo && (s.boosting || s.boost > 0.17)
+    if (s.boosting) {
+      this.recharge = 0.85
+      s.boost = Math.max(0, s.boost - dt / 3)
+      if (!s.boost) s.boosting = false
+    } else if (this.recharge <= 0) s.boost = Math.min(1, s.boost + dt / 5.5)
+    const target = s.boosting ? 215 : 12 + s.throttle * 88
+    s.speed = MathUtils.damp(s.speed, target, s.boosting ? 4 : 3.1, dt)
+    s.vel.set(0, 0, -s.speed).applyQuaternion(s.rot)
+    s.pos.addScaledVector(s.vel, dt)
+  }
+}

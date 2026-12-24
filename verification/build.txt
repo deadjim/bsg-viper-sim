@@ -1,0 +1,23 @@
+
+> viper-sim@1.0.0 build
+> tsc --noEmit && vite build
+
+vite v7.3.8 building client environment for production...
+transforming...
+✓ 32 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                                              4.96 kB │ gzip:  1.95 kB
+dist/assets/orbitron-latin-800-normal-CQafOXEd.woff2         6.74 kB
+dist/assets/orbitron-latin-800-normal-P4cBi4I7.woff          9.00 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DRBRHyJt.woff    13.13 kB
+dist/assets/ibm-plex-mono-latin-500-normal-DCk7SIos.woff2   14.90 kB
+dist/assets/barlow-latin-700-normal-__SGTsZ1.woff           19.77 kB
+dist/assets/barlow-latin-600-normal-CNwfPWQD.woff           19.88 kB
+dist/assets/barlow-latin-600-normal-DILqtrty.woff2          22.77 kB
+dist/assets/barlow-latin-700-normal-A9pxMQ4z.woff2          22.79 kB
+dist/assets/index-DiyOSDuB.css                               6.99 kB │ gzip:  2.50 kB
+dist/assets/index-EcFP0nKS.js                               57.42 kB │ gzip: 23.50 kB
+dist/assets/math-geometry-DjgWxFR3.js                      202.34 kB │ gzip: 57.33 kB
+dist/assets/renderer-CJqcn-pf.js                           343.49 kB │ gzip: 82.88 kB
+✓ built in 1.12s
