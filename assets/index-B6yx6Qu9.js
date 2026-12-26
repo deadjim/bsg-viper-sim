@@ -1,0 +1,2 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["./desktop-BChvMoxp.js","./preload-helper-DMGCcr4D.js","./desktop-CxDS23vR.css"])))=>i.map(i=>d[i]);
+import{_ as o}from"./preload-helper-DMGCcr4D.js";const a=new URL(location.href),t=matchMedia("(pointer: coarse)").matches||/iPhone|iPad|iPod|Android/.test(navigator.userAgent)||navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1;!a.searchParams.has("desktop")&&t?location.replace("./mobile.html"+a.search+a.hash):o(()=>import("./desktop-BChvMoxp.js"),__vite__mapDeps([0,1,2]),import.meta.url);
