@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="440" viewBox="0 0 960 440">
+<title>Colonial heavy pulse carbine</title>
+<desc>Original field variant using the Colonial pistol's vented barrel, rear breech, walnut grip and sloped frame. The ceramic jacket and red bands carry the Viper's livery.</desc>
+<defs>
+  <pattern id="vents" width="13" height="50" patternUnits="userSpaceOnUse" patternTransform="skewX(-10)">
+    <rect width="13" height="50" fill="#181c22"/>
+    <rect width="7" height="50" fill="#454c55"/>
+  </pattern>
+  <pattern id="ribs" width="12" height="100" patternUnits="userSpaceOnUse">
+    <rect width="12" height="100" fill="#333941"/>
+    <rect width="3" height="100" fill="#181c22"/>
+  </pattern>
+</defs>
+<path fill="#101822" d="M0 0h960v440H0z"/>
+<g fill="#ecddbf" font-family="monospace" font-size="20" letter-spacing="2">
+ <text x="52" y="59">COLONIAL HEAVY PULSE CARBINE</text>
+ <text x="52" y="395" font-size="14">PLANETARY ASSAULT   /   ORIGINAL FIELD VARIANT   /   PORT ELEVATION</text>
+</g>
+<g stroke="#131619" stroke-width="3" fill="#32383e">
+  <path d="M65 170h73v73H65zM110 180h131v53H110z"/>
+  <rect x="135" y="168" width="13" height="76" fill="#dc9548"/>
+  <rect x="148" y="173" width="84" height="66" fill="url(#ribs)"/>
+  <path d="M231 164h443l47 18h155v90h-88l-48-23H253l-45-40z"/>
+  <path d="M555 235v38h71l27 77h61l-32-115z"/>
+  <path d="M600 229h-31v31h51l-8-31z" fill="#101822"/>
+  <path d="M635 249h43l24 93h-43z" fill="#99481c"/>
+  <path d="M319 245h78v23h-78zM248 151h468v17H248z" fill="url(#ribs)"/>
+  <path d="M236 166h283l21 26v46H251l-39-33zM551 163h214v89H551z" fill="#ddccb0"/>
+  <path d="M283 166h24v71h-24zM685 163h26v89h-26z" fill="#bc3217"/>
+  <rect x="345" y="184" width="144" height="38" fill="url(#vents)"/>
+  <rect x="573" y="181" width="90" height="54" fill="url(#vents)"/>
+  <path d="M469 127h183v31H469zM484 90h148v50H484z"/>
+  <path d="M621 98h14v33h-14z" fill="#85edff"/>
+  <circle cx="542" cy="115" r="19" fill="#dc9548"/>
+  <circle cx="542" cy="115" r="12"/>
+</g>
+</svg>

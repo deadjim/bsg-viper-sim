@@ -110,3 +110,21 @@ dd {font:500 14px/2 var(--mono); text-align:right; color:var(--gold)}
 }
 
 .switch {display:block; text-align:center; color:#ffd48a; padding:13px 0; text-underline-offset:3px}
+
+#assault {
+  width:100%; height:clamp(44px,6vh,64px); margin-top:10px;
+  font:800 clamp(13px,1.5em,20px) var(--display); text-transform:uppercase; letter-spacing:.14em;
+  background:linear-gradient(#162733f5,#080e17f5); border:1px solid #f7c678;
+  color:#ffdc9f; border-radius:6px; box-shadow:0 4px 13px #000a
+}
+#assault:hover {background:#263749}
+#actions #launch {letter-spacing:.09em}
+html[data-mobile] #actions #launch {font-size:clamp(12px,3.5vh,16px);letter-spacing:.05em}
+@media (max-height:460px) and (orientation:landscape) {
+  html[data-mobile] #menu {top:51%}
+  html[data-mobile] #actions {width:max(250px,75%);margin-top:2em}
+  #assault {margin-top:6px}
+}
+@media(max-width:510px) {
+  html:not([data-mobile]) #actions #launch kbd {display:none}
+}

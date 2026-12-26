@@ -1,0 +1,12 @@
+# Planetary Assault • visual targets
+
+Inspected all 21 supplied JPEGs. Keep the photographs out of the playable build. See NOTES.md for the shot list. Use the screen close-ups to resolve disagreements between costumes and figures.
+
+- **Chrome Centurion**. Round polished dome with raised central crest running over the crown, brow ridge, narrow continuous black slit and one moving red light. Sloped cheek plates frame a dark trapezoidal respirator with horizontal ribs. Wide raised collar, domed pauldrons, layered breast and abdominal plates, separate rectangular belt blocks. Black flexible joints and thighs, bright gauntlets, greaves and toe caps. Two-handed rifle with long bright blade. Check alternating dark and light reflections on convex parts in motion.
+- **Gold command**. Same proportions and dark undersuit. Use the screen's warm brass highlights and near-black reflections with gold trim down to the boots. Preserve the eye under the game shield.
+- **Colonial laser pistol**. Short squared dark receiver, small metal hardware, longitudinal rails, cooling ribs and a wide stepped cylindrical emitter. Angled warm grip. Rear sight must stay below the reticle even in recoil.
+- **Heavy pulse carbine**. [Original field variant](1978-colonial-laser-pistol/heavy-pulse-carbine.svg) based on the supplied pistol replica. Extend the barrel and receiver, add a stock, second grip, illuminated reflex sight and capacitor detail. No separate 1978 prop is claimed. The Colonial hand mine supplies the dark case and metal bands for charges.
+- **Caprica**. Follow the peace plaza's pale walls, repeating towers, banners and contrasting tiles, then fracture the skyline with amber flame, smoke and attacking Raiders. After Cimtar the Colonies are falling. Defend evacuees for the fleet. Use the scenario's Yahren 7348.
+- **Kobol**. Preserve pyramid silhouettes, the tomb's radiating seal, inscribed sandstone and cold blue light against gold. The Ninth Lord's tomb and the Book of the Word point toward the Thirteenth Tribe. Set the patrol in daylight per the brief.
+- **Carillon**. Echo the mine still's crystalline seams and the surface plate's firelit rock against an indigo sky. The Ovions' tylium draws the fuel-starved fleet into Baltar's trap.
+- **Story scope**. Warbook entries contextualize the missions. Ground actions, dialogue, weapon upgrades, energy shields and relay objectives are original playable scenarios.

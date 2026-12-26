@@ -3,13 +3,14 @@
   "version": "1.0.0",
   "description": "Procedural Viper Mk I launch and combat simulator",
   "scripts": {
-    "test": "node --test scripts/flight.test.mjs",
+    "test": "node --test --test-concurrency=1 scripts/*.test.mjs",
     "build": "tsc --noEmit && vite build",
     "dev": "vite",
     "preview": "vite preview",
     "verify": "node scripts/verify.mjs",
     "plates": "node scripts/plates.mjs",
-    "pass3:plates": "node scripts/pass3-plates.mjs"
+    "pass3:plates": "node scripts/pass3-plates.mjs",
+    "pass4:plates": "node scripts/pass4-plates.mjs"
   },
   "license": "ISC",
   "type": "module",

@@ -8,9 +8,9 @@ import { Quaternion } from 'three'
 import { preview } from 'vite'
 
 const round = process.argv[2]
-assert(/^[1-6]$/.test(round), 'Usage: node scripts/pass3-eyes.mjs N')
+assert(/^[1-6]$/.test(round), 'Usage: node scripts/pass3-eyes.mjs N [output-directory]')
 assert(existsSync('dist/mobile.html'), 'Build both entry points first')
-const dir = 'verification/pass3-round-' + round + '/playtest'
+const dir = process.argv[3] ?? 'verification/pass3-round-' + round + '/playtest'
 mkdirSync(dir, { recursive: true })
 const save = (name, data) => writeFileSync(dir + '/' + name + '.json', JSON.stringify(data, null, 2) + '\n')
 const errors = { console: [], page: [], request: [], script: [] }

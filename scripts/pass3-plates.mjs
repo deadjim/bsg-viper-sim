@@ -8,13 +8,14 @@ import { preview } from 'vite'
 const round = process.argv[2]
 assert(/^[1-6]$/.test(round), 'Usage: npm run pass3:plates -- N')
 for (const file of ['index.html', 'mobile.html']) assert(existsSync('dist/' + file), 'Run npm run build')
-const dir = 'verification/pass3-round-' + round
+const dir = process.argv[3] ?? 'verification/pass3-round-' + round
 mkdirSync(dir, { recursive: true })
 const server = await preview({ preview: { host: '127.0.0.1', port: 4191 } })
-const browser = await chromium.launch({
+const launchBrowser = () => chromium.launch({
   executablePath: process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync),
   args: ['--no-sandbox', '--disable-dev-shm-usage', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'],
 })
+let browser = await launchBrowser()
 const log = { browser: browser.version(), errors: [], frames: [] }
 
 async function open(width, height, mobile = false) {
@@ -117,8 +118,13 @@ try {
   await capture(landscape, 0, '03-mobile-title-landscape')
   await capture(landscape, 2, '04-mobile-flight-landscape')
   await landscape.locator('#film').tap()
+  // Wait for the 150 ms pressed-state transition to settle before capturing.
+  await landscape.waitForTimeout(220)
   await capture(landscape, 6, '06-mobile-film-mode')
   await landscape.close()
+  // Isolate portrait rasterization from the previous landscape touch state.
+  await browser.close()
+  browser = await launchBrowser()
   const portrait = await open(393, 852, true)
   await capture(portrait, 0, '07-mobile-title-portrait')
   await capture(portrait, 2, '05-mobile-portrait')
