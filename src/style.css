@@ -13,7 +13,7 @@
   user-select: none;
 }
 * { box-sizing: border-box }
-body { margin: 0; overflow: hidden }
+body { margin: 0; overflow: hidden; visibility:visible }
 [hidden] { display:none !important }
 button {
   display:flex; align-items:center; justify-content:center; gap: .6em;
@@ -108,3 +108,5 @@ dd {font:500 14px/2 var(--mono); text-align:right; color:var(--gold)}
   .primary {height:2.35em}
   #station>svg, nav span {display:none}
 }
+
+.switch {display:block; text-align:center; color:#ffd48a; padding:13px 0; text-underline-offset:3px}

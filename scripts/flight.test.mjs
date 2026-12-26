@@ -193,3 +193,41 @@ test('digital pitch and yaw can track and clear contacts even at ten input sampl
   }
   assert.equal(s.phase, 'clear')
 })
+
+test('touch throttle moves smoothly to a set position independent of frame rate', () => {
+  const results = []
+  for (const fps of [10, 60, 120]) {
+    const f = new Flight(() => {})
+    launch(f)
+    for (const target of [1, 0, .67]) {
+      const input = { ...coast, throttleTarget: target }
+      const previous = f.state.throttle
+      f.step(1 / fps, input)
+      assert.ok(f.state.throttle > Math.min(target, previous) && f.state.throttle < Math.max(target, previous))
+      for (let i = 1; i < fps / 2; i++) f.step(1 / fps, input)
+      assert.ok(Math.abs(f.state.throttle - target) < .001)
+      results.push(f.state.throttle)
+    }
+  }
+  results.forEach((value, i) => assert.ok(Math.abs(value - results[i % 3]) < 1e-8))
+})
+
+test('explicit relaunch clears a live sortie, ordinary launch cannot interrupt flight', () => {
+  const f = new Flight(() => {})
+  launch(f)
+  f.step(.6, { ...coast, turbo: true, fire: true })
+  const s = f.state
+  assert.ok(s.shots > 0 && s.boost < 1)
+  f.launch()
+  assert.equal(s.phase, 'flight')
+  f.launch(true)
+  assert.equal(s.phase, 'launch')
+  assert.equal(s.boost, 1)
+  assert.equal(s.shots + s.kills + s.bolts.length + s.raiders.length, 0)
+  f.step(.5, coast)
+  f.launch(true)
+  assert.ok(s.launch > 0)
+  f.step(3.8, coast)
+  assert.equal(s.phase, 'flight')
+  assert.equal(s.raiders.length, 5)
+})

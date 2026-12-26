@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { mobile, viewHeight } from './mobileViewport'
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js'
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js'
@@ -80,10 +81,10 @@ export class Post {
   }
 
   resize(scale: number) {
-    const w = Math.round(innerWidth*scale), h = Math.round(innerHeight*scale)
+    const w = Math.round(innerWidth*scale), h = Math.round(viewHeight()*scale)
     this.composer.renderer.setSize(w,h,false)
     this.composer.setSize(w,h)
-    this.bloom.enabled = scale>=.72
+    this.bloom.enabled = !mobile && scale>=.72
     this.bloom.setSize(w*.58,h*.58)
   }
 

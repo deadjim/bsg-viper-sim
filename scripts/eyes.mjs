@@ -8,7 +8,7 @@ import { Quaternion } from 'three'
 const round = process.argv[2]
 assert(/^[1-9]\d*$/.test(round), 'Usage: node scripts/eyes.mjs N')
 assert(existsSync('dist/index.html'), 'Run npm run build first')
-const dir = 'verification/round-' + round + '/playtest'
+const dir = process.argv[3] ?? 'verification/round-' + round + '/playtest'
 mkdirSync(dir, { recursive: true })
 const save = (name, value) => writeFileSync(dir + '/' + name, JSON.stringify(value, null, 2) + '\n')
 const viewport = { width: 1440, height: 900 }

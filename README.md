@@ -50,3 +50,20 @@ node scripts/eyes.mjs 1
 ```
 
 The six fixed views, image pairings and run logs are in `verification/round-1/`. Timing samples and keyboard combat frames are in its `playtest/` directory. See [PROGRESS.md](PROGRESS.md) for independent scores, review conditions and limitations.
+
+## Touch flight
+
+Touch phones open `mobile.html` automatically from the site root. The two pages share the flight model, sound, scene and cockpit. Open **Controls → Switch to touch controls** on desktop, or **Desktop version** on the phone's launch or help screen. The desktop override is `index.html?desktop`. Serve all of `dist/` together, keeping both HTML files beside `assets/`. The relative URLs work under a GitHub Pages project path.
+
+Fly in landscape for the widest view. Portrait keeps a dedicated instrument area below the cockpit. Drag the left stick a short distance for fine aiming or to the rim for a banked turn. Release to center. Hold **FIRE** to fire in pairs. Slide the firing thumb onto **TURBO** to accelerate while shooting, or press **TURBO** independently. Its arc shows charge. Slide **THR** vertically to set throttle. **L** and **R** roll the Viper. Open **?** to pause.
+
+## Reproduce Pass 3
+
+After `npm run build` and `npm test`, use a round number from 1 through 6. Running the commands again with the same number replaces the corresponding captures.
+
+```sh
+npm run pass3:plates -- 1
+node scripts/pass3-eyes.mjs 1
+```
+
+The fixed views, browser report and live playtest traces are in `verification/pass3-round-1/`. For an additional WebKit check, install Playwright WebKit and its system dependencies and run `node scripts/pass3-webkit.mjs`. See [the Pass 3 scorecard](PROGRESS_PASS3.md) for the review results.

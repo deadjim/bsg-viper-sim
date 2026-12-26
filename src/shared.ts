@@ -7,6 +7,7 @@ export interface Controls {
   yaw: number
   roll: number
   throttle: number
+  throttleTarget?: number
   turbo: boolean
   fire: boolean
 }

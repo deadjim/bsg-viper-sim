@@ -1,6 +1,6 @@
 import { Vector3, type PerspectiveCamera } from 'three'
 import type { State } from './shared'
-import type { Input } from './input'
+import { viewHeight } from './mobileViewport'
 import { inFiringCone } from './combat'
 
 const v = new Vector3()
@@ -13,18 +13,21 @@ export class Hud {
   private c = this.canvas.getContext('2d', { willReadFrequently: true })!
   private kills = 0
   private confirmUntil = 0
+  private headerBottom = 0
 
   resize() {
     const dpr = Math.min(2, devicePixelRatio)
     this.canvas.width = innerWidth * dpr
-    this.canvas.height = innerHeight * dpr
+    this.canvas.height = viewHeight() * dpr
     this.c.scale(dpr, dpr)
+    this.headerBottom = document.querySelector('header')!.getBoundingClientRect().bottom
   }
 
-  draw(s: State, camera: PerspectiveCamera, input: Input, chase: boolean, low = false) {
+  draw(s: State, camera: PerspectiveCamera, input: { mode: string; stick: { x: number; y: number } }, chase: boolean, low = false) {
     const c = this.c,
       w = innerWidth,
-      h = innerHeight
+      h = viewHeight()
+    const touch = input.mode === 'touch'
     c.clearRect(0, 0, w, h)
     if (s.phase !== 'flight') {
       this.confirmUntil = 0
@@ -55,14 +58,22 @@ export class Hud {
       c.moveTo(x, y)
       c.lineTo(X, Y)
     }
-    c.font = '500 13px "IBM Plex Mono", monospace'
+    c.font = touch ? '500 10px "IBM Plex Mono", monospace' : '500 13px "IBM Plex Mono", monospace'
     c.textAlign = 'center'
     c.lineJoin = 'round'
-    const upper = 0.12 * h,
+    const upper = touch ? this.headerBottom + 8 : 0.12 * h,
       lower = h * (chase ? 0.89 : 0.64)
+    // In landscape the lower corners belong to the pilot's hands. Keep the
+    // bearing cue in open sky even when a tracked contact passes behind them.
+    const thumbZones = touch && w > innerHeight
+    const margin = thumbZones ? Math.min(w * 0.32, 260) : 32
+    const cueWidth = thumbZones ? cx - margin : w * 0.36
     const locked = inFiringCone(s)
     const targetColor = locked ? phosphor : amber
     const focal = cy * camera.projectionMatrix.elements[5]
+    // Project the bore axis for the offset chase view.
+    v.set(0, 0, -280).applyQuaternion(s.rot).add(s.pos).project(camera)
+    const boreX = (1 + v.x) * cx, boreY = (1 - v.y) * cy
     // At low internal resolution, draw the same world-space trails directly
     // at display resolution so thin, converging beam pairs remain distinct.
     if (low) {
@@ -97,15 +108,17 @@ export class Hud {
       const depth = Math.max(0.01, -v.z)
       const x = cx + (v.x * focal) / depth,
         y = cy - (v.y * focal) / depth
-      if (x < 32 || x > w - 32 || y < upper || y > lower || v.z >= 0) {
+      const inset = thumbZones && y > h - 200 ? margin : 32
+      if (x < inset || x > w - inset || y < upper || y > lower || v.z >= 0) {
         if (!tracked) continue
         const theta = Math.atan2(-v.y, v.x)
         c.save()
         c.translate(
-          cx + w * 0.36 * Math.cos(theta),
+          cx + cueWidth * Math.cos(theta),
           (upper + lower) / 2 + (lower - upper) * 0.42 * Math.sin(theta)
         )
         c.rotate(theta)
+        if (touch) c.scale(.8, .8)
         c.beginPath()
         for (const k of [-9, 0]) {
           c.moveTo(k - 7, -7)
@@ -116,30 +129,33 @@ export class Hud {
         c.restore()
         continue
       }
-      const radius = Math.max(18, Math.min(w * 0.18, (focal * 11) / depth + 6))
+      const radius = Math.max(touch ? 12 : 18, Math.min(w * 0.18, (focal * 11) / depth + (touch ? 4 : 6)))
       const dy = radius * 0.54
       c.beginPath()
       if (tracked) {
+        // Leave room for the sight between the two lower corners when a
+        // small target crosses the bore. Keep the brackets centered on it.
+        const span = radius + (touch ? 9 : 0)
         for (const a of [-1, 1])
           for (const b of [-1, 1]) {
-            const X = x + radius * a,
-              Y = y + dy * b
-            c.moveTo(X - a * 11, Y)
+            const X = x + span * a, Y = y + dy * b
+            c.moveTo(X - a * (touch ? 5 : 11), Y)
             c.lineTo(X, Y)
-            c.lineTo(X, Y - b * 8)
+            c.lineTo(X, Y - b * (touch ? 5 : 8))
           }
-        stroke(targetColor, 2)
+        stroke(targetColor, touch ? 1.4 : 2)
         const tag = (locked ? 'LOCK  ' : 'RAIDER  ') + Math.round(range) + ' M'
-        const baseline = y - dy >= upper + 24 ? y - dy - 9 : y + dy + 19
+        const baseline = y - dy >= upper + 24 ? y - dy - (touch ? 6 : 9) : y + dy + 19
         label(tag, Math.max(58, Math.min(w - 58, x)), baseline, targetColor)
         if (s.lead) {
           v.copy(s.lead).project(camera)
           const lx = (1 + v.x) * cx,
             ly = (1 - v.y) * cy
-          if (v.z <= 1 && ly < lower && ly > upper) {
+          if (v.z <= 1 && ly < lower && ly > upper && (!touch || Math.hypot(lx - boreX, ly - boreY) > 15)) {
             c.save()
             c.translate(lx, ly)
             c.rotate(Math.PI / 4)
+            if (touch) c.scale(.66, .66)
             c.beginPath()
             c.rect(-5.5, -5.5, 11, 11)
             stroke(phosphor, 2)
@@ -148,37 +164,39 @@ export class Hud {
         }
       } else {
         const top = y - dy - 4
-        c.moveTo(x - 7, top - 5)
+        const half = touch ? 5 : 7
+        c.moveTo(x - half, top - (touch ? 3.5 : 5))
         c.lineTo(x, top)
-        c.lineTo(x + 7, top - 5)
-        stroke('#ffac65', 2.2)
+        c.lineTo(x + half, top - (touch ? 3.5 : 5))
+        stroke('#ffac65', touch ? 1.5 : 2.2)
       }
     }
 
-    // Project the bore axis for the offset chase view.
-    v.set(0, 0, -280).applyQuaternion(s.rot).add(s.pos).project(camera)
-    const X = (1 + v.x) * cx,
-      Y = (1 - v.y) * cy
+    const X = boreX, Y = boreY
     c.beginPath()
     for (let i = 0; i < 4; i++) {
       const a = (i * tau) / 4
-      const r = locked ? 15 : 19
+      const r = touch ? (locked ? 8 : 11) : locked ? 15 : 19
+      const tick = touch ? 2 : 4
       c.moveTo(X + Math.cos(a + 0.26) * r, Y + Math.sin(a + 0.26) * r)
       c.arc(X, Y, r, a + 0.26, a + 1.31)
       line(
-        X + Math.cos(a) * (r - 4),
-        Y + Math.sin(a) * (r - 4),
-        X + Math.cos(a) * (r + 8),
-        Y + Math.sin(a) * (r + 8)
+        X + Math.cos(a) * (r - tick),
+        Y + Math.sin(a) * (r - tick),
+        X + Math.cos(a) * (r + 2 * tick),
+        Y + Math.sin(a) * (r + 2 * tick)
       )
     }
-    stroke(phosphor, 1.4)
+    stroke(phosphor, touch ? 1 : 1.4)
     c.fillStyle = phosphor
     c.fillRect(X - 1.5, Y - 1.5, 3, 3)
     if (this.confirmUntil > s.time) {
       const age = this.confirmUntil - s.time
       c.globalAlpha = Math.min(1, age * 4)
-      label('KILL  ' + String(s.kills).padStart(2, '0'), X, Y + 46, amber)
+      // The cached cockpit is composited after this canvas. Keep the
+      // confirmation above the sight, clear of the cowling at every FOV.
+      const confirmationY = touch ? upper + 16 : chase ? Y + 46 : Y - 38
+      label('KILL  ' + String(s.kills).padStart(2, '0'), X, confirmationY, amber)
       c.globalAlpha = 1
     }
     if (input.mode === 'mouse') {
@@ -190,8 +208,8 @@ export class Hud {
       c.arc(x, y, 6, 0, tau)
       stroke('#fff8', 1)
     }
-    if (s.boosting) label('TURBO  ' + Math.ceil(s.boost * 100) + '%', cx, upper + 20, phosphor)
-    if (chase) {
+    if (s.boosting && !touch) label('TURBO  ' + Math.ceil(s.boost * 100) + '%', cx, upper + 20, phosphor)
+    if (chase && !touch) {
       label(
         'THR ' +
           Math.round(s.throttle * 100) +

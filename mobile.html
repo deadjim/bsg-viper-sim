@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en" data-mobile>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <link rel="stylesheet" href="./src/style.css">
+  <link rel="stylesheet" href="./src/mobile.css">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#080d14">
+  <link rel="icon" href="data:,">
+  <title>Viper Mk I · Battlestar Galactica Flight Simulator</title>
+</head>
+<body data-phase="idle">
+  <canvas id="view" aria-label="Viper flight simulator"></canvas>
+  <canvas id="hud" aria-hidden="true"></canvas>
+  <div id="shade"></div>
+  <header>
+    <div id="station">
+      <svg viewBox="0 0 74 36" width="70" fill="currentColor" aria-hidden="true">
+        <path id="feather" d="M0 5h25l-3 5H5zm7 7h14l3 5H12zm7 7h11l3 5h-9z"/>
+        <use href="#feather" transform="translate(74) scale(-1 1)"/>
+        <path d="M31 3h12l7 10-13 20-13-20z" stroke="currentColor" fill="none" stroke-width="2.5"/>
+        <path d="m37 6 8 13-8-5-8 5zm0 10 3 3-3 7-3-7z"/>
+      </svg>
+      <div><b id="location">TUBE 01</b><span id="status">Standby</span></div>
+      <div id="vitals">
+        <div>SHLD <b id="shield"></b></div>
+        <div>HULL <b id="hull"></b></div>
+        <div>VEL <b id="speed"></b></div>
+      </div>
+    </div>
+    <nav aria-label="Flight controls">
+      <button id="restart" aria-label="Relaunch">
+        <svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg>
+      </button>
+      <button id="camera" aria-pressed="false" aria-label="Chase camera">
+        <svg viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2z"/><circle cx="12" cy="13" r="4"/></svg>
+      </button>
+      <button id="film" aria-pressed="false" aria-label="1978 Film Mode">
+        <svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="1.5"/><path d="M7 4v16M17 4v16M2 9h5m10 0h5M2 15h5m10 0h5"/></svg>
+        <span>1978</span>
+      </button>
+      <button id="audio" aria-pressed="false" aria-label="Mute">
+        <svg viewBox="0 0 24 24"><path d="M2 9h4l6-5v16l-6-5H2z"/><path class="sound-on" d="M16 8a6 6 0 0 1 0 8m3-11a10 10 0 0 1 0 14"/><path class="sound-off" d="m16 9 6 6m0-6-6 6"/></svg>
+      </button>
+      <button id="help" aria-label="Controls and pause">
+        <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.4 1-2 1.4-2 2.5M12 17v.2"/></svg>
+      </button>
+    </nav>
+  </header>
+  <main id="menu">
+    <div id="identity">
+      <div class="series"><span></span>Battlestar Galactica<span></span></div>
+      <h1 aria-label="Viper">
+        <svg viewBox="0 0 594 102" aria-hidden="true">
+          <defs>
+            <linearGradient id="metal" x2="0" y2="1">
+              <stop stop-color="#fffdf4"/><stop offset=".58" stop-color="#f4edd8"/>
+              <stop offset=".975" stop-color="#d5c6a8"/><stop offset="1" stop-color="#fff1c6"/>
+            </linearGradient>
+            <path id="letters" fill-rule="evenodd" d="
+              M0 1H41L76 71 110 1H149L95 101H55Z
+              M156 1H194V101H156Z
+              M209 1H316L333 17V54L315 70H247V101H209Z M247 25V46H292L296 42V29L292 25Z
+              M346 1H457V26H384V39H448V62H384V76H457V101H346Z
+              M470 1H571L588 17V51L572 65 593 101H551L532 69H507V101H470Z M507 25V45H547L551 41V29L547 25Z"/>
+            <clipPath id="cut"><use href="#letters"/></clipPath>
+          </defs>
+          <use href="#letters" fill="url(#metal)"/>
+          <g clip-path="url(#cut)">
+            <path fill="#141517" d="M0 79H594V102H0Z"/>
+            <path fill="#ffc462" d="M0 81H594V87H0Z"/>
+            <path fill="#ff8733" d="M0 89H594V94H0Z"/>
+            <path fill="#ee4728" d="M0 96H594V102H0Z"/>
+          </g>
+        </svg>
+      </h1>
+      <div class="subtitle">Mk I <em></em> Flight Simulator</div>
+    </div>
+    <div id="results" hidden><div class="series"><span></span>Combat report<span></span></div><h2></h2><p></p></div>
+    <div id="actions">
+      <button id="launch" class="primary">
+        <svg viewBox="0 0 28 22"><path d="m2 2 8 9-8 9h6l8-9-8-9zm10 0 8 9-8 9h6l8-9-8-9z"/></svg>
+        <span>Launch</span>
+      </button>
+      <p id="rotate">Rotate for a wider cockpit view</p>
+      <a class="switch" href="./index.html?desktop">Desktop version</a>
+    </div>
+  </main>
+  <section id="deck" aria-label="Touch controls">
+    <div id="steer">
+      <div id="stick" aria-label="Flight stick">
+        <svg viewBox="-70 -70 140 140" aria-hidden="true">
+          <circle r="64" stroke-dasharray="92 8.53" transform="rotate(4)"/>
+          <circle r="57" stroke-width="5" stroke-dasharray="1 6.461"/>
+          <circle r="40"/>
+          <path d="M0 -51v102M-51 0H51"/>
+          <path class="arrows" d="M-6 -53 0 -61 6 -53M-6 53 0 61 6 53M53 -6 61 0 53 6M-53 -6 -61 0 -53 6"/>
+        </svg>
+        <div id="nub"></div>
+      </div>
+    </div>
+    <div id="weapons">
+      <div class="rocker">
+        <button id="roll-left" aria-label="Roll left"><svg viewBox="0 0 32 20"><path d="M4 16a13 13 0 0 1 25 0M2 9l2 8 8-3"/></svg>L</button>
+        <span>ROLL</span>
+        <button id="roll-right" aria-label="Roll right"><svg viewBox="0 0 32 20"><path d="M28 16a13 13 0 0 0-25 0M30 9l-2 8-8-3"/></svg>R</button>
+      </div>
+      <button id="turbo">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <circle cx="40" cy="40" r="37" pathLength="100"/>
+          <circle id="boost" cx="40" cy="40" r="37" pathLength="100" stroke-dasharray="100"/>
+        </svg>
+        <svg class="chevrons" viewBox="0 0 28 14"><path d="M2 12 14 6 26 12M2 7 14 1 26 7"/></svg>
+        <span id="remaining" hidden></span>
+        Turbo
+      </button>
+      <button id="fire">
+        <svg viewBox="0 0 32 20"><path d="M3 19 11 1M29 19 21 1M9 19 13 9M23 19 19 9"/></svg>
+        Fire
+      </button>
+      <div id="throttle" role="slider" aria-orientation="vertical" aria-label="Throttle" aria-valuemin="0" aria-valuemax="100">
+        <span>THR</span><div id="track"><div id="lever"></div></div><b>54</b>
+      </div>
+    </div>
+  </section>
+  <section id="manual" hidden aria-label="Controls" role="dialog" aria-modal="true">
+    <div class="heading"><h2>Flight controls</h2><button id="close" aria-label="Close controls">×</button></div>
+    <dl>
+      <dt>Drag the left stick</dt><dd>Steer &amp; bank</dd>
+      <dt>Aim until the sight locks</dt><dd>Hold FIRE</dd>
+      <dt>Boost while firing</dt><dd>Slide FIRE to TURBO</dd>
+      <dt>Adjust speed</dt><dd>Slide THR</dd>
+      <dt>Roll left or right</dt><dd>Press L or R</dd>
+    </dl>
+    <button class="primary" id="resume">Resume flight</button>
+    <a class="switch" href="./index.html?desktop">Desktop version</a>
+  </section>
+  <script type="module" src="./src/main.ts"></script>
+</body>
+</html>

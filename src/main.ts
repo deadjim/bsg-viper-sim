@@ -1,4 +1,5 @@
-import './style.css'
+import { measureViewport, mobile, viewHeight } from './mobileViewport'
+import { MobileUI } from './mobile'
 import * as T from 'three'
 import { Cockpit } from './cockpit'
 import { Tube } from './tube'
@@ -23,7 +24,8 @@ scene.add(key.target)
 key.castShadow = true
 Object.assign(key.shadow.camera, { left: -980, right: 980, top: 980, bottom: -980, near: 800, far: 3300 })
 key.shadow.camera.updateProjectionMatrix()
-key.shadow.mapSize.set(2048, 2048)
+const shadowSize = mobile ? 1024 : 2048
+key.shadow.mapSize.set(shadowSize, shadowSize)
 key.shadow.normalBias = 0.65
 key.shadow.bias = -0.00022
 post.renderer.shadowMap.enabled = true
@@ -54,17 +56,19 @@ const flight: Flight = new Flight((event, pos) => {
   else if (event === 'fire') shake = 0.007
 })
 const s = flight.state
-const ui = new UI(canvas, flight, sound)
+const ui = mobile ? new MobileUI(flight, sound) : new UI(canvas, flight, sound)
 
 let scale = 1,
   budget = 1
 function resize() {
   // Cap the pixel cost of Retina screens, keeping UI and sighting marks native.
-  budget = Math.min(1.6, devicePixelRatio, Math.sqrt(2750000 / (innerWidth * innerHeight)))
+  measureViewport(canvas)
+  const pixels = mobile ? 1050000 : 2750000
+  budget = Math.min(1.6, devicePixelRatio, Math.sqrt(pixels / (innerWidth * viewHeight())))
   scale = budget
   post.resize(scale)
   hud.resize()
-  camera.aspect = innerWidth / innerHeight
+  camera.aspect = innerWidth / viewHeight()
   camera.updateProjectionMatrix()
 }
 window.addEventListener('resize', resize)
@@ -111,9 +115,13 @@ function updateCamera(dt: number) {
   camera.quaternion.copy(s.rot)
   offset.set(0, 0, 0)
   if (ui.chase) {
-    offset.set(7 * chaseBlend, 5.65, 14.5 - 4 * chaseBlend)
-    camera.rotateY(0.49 * chaseBlend)
-    camera.rotateX(-0.113 - 0.24 * chaseBlend)
+    // A narrow viewport needs more distance for the wingspan and less of
+    // the sideways camera sweep during the first second of chase view.
+    const narrow = mobile ? Math.max(0, 1 / camera.aspect - 1) : 0
+    const sweep = chaseBlend * Math.max(0, 1 - 2 * narrow)
+    offset.set(7 * sweep, 5.65, 14.5 - 4 * sweep + 18 * narrow)
+    camera.rotateY(0.49 * sweep)
+    camera.rotateX(-0.113 - 0.24 * sweep)
   } else if (s.phase === 'idle') offset.y = Math.sin(s.time * 1.8) * 0.022
   offset.x += tremor * Math.sin(s.time * 97)
   offset.y += tremor * Math.sin(s.time * 123)
@@ -142,12 +150,12 @@ function frame(now: number) {
   updateCamera(dt)
   adapt(elapsed)
   tube.update(s, scale < 0.75)
-  cockpit.update(s, ui.chase, input, scale < 0.75)
+  cockpit.update(s, ui.chase, input, mobile || scale < 0.75)
   space.update(s, ui.chase, ui.film, scale < 0.75)
   effects.update(s, camera, dt, scale < 0.75)
   post.draw(s.time, ui.film, damage, flash, boost)
   hud.draw(s, camera, ui.input, ui.chase, scale < 0.75)
-  cockpit.overlay(post.renderer, scene, scale < 0.75, ui.film)
+  cockpit.overlay(post.renderer, scene, mobile || scale < 0.75, ui.film)
   frames++
   requestAnimationFrame(frame)
 }
@@ -183,24 +191,29 @@ if (new URLSearchParams(location.search).has('telemetry')) {
 if (new URLSearchParams(location.search).has('plates')) {
   import('./plates').then(({ observe }) => {
     const controls = ui.input.read()
-    post.resize(1.4)
-    flight.launch()
-    flight.step(0.51, controls)
+    if (!mobile) post.resize(1.4)
     window.addEventListener('plate', (event) => {
       const index = (event as CustomEvent<number>).detail
+      // Index 0 leaves the pilot at standby. Retain the Pass 2 substeps for
+      // an identical launch pose, formation and approach in both layouts.
+      if (index > 0 && s.phase === 'idle') {
+        flight.launch()
+        flight.step(0.51, controls)
+      }
       if (index > 1 && s.phase === 'launch') flight.step(4.24, controls)
       ui.refresh()
       const external = index >= 3 && index <= 5
       observe(index, s, camera)
       if (index === 2) post.renderer.shadowMap.needsUpdate = true
       tube.update(s)
-      cockpit.update(s, external, controls)
+      cockpit.update(s, external, controls, mobile)
       space.update(s, index === 3 || index === 5, ui.film)
       effects.update(s, camera, 0)
       post.draw(s.time, ui.film, 0, 0, 0)
       document.querySelector('header')!.hidden = external
       document.querySelector('#hud')!.toggleAttribute('hidden', external)
       if (!external) hud.draw(s, camera, ui.input, false)
+      cockpit.overlay(post.renderer, scene, mobile, ui.film)
       document.body.dataset.frame = String(index)
     })
     document.body.dataset.frame = '0'

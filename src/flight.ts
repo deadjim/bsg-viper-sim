@@ -36,9 +36,9 @@ export class Flight {
     this.combat = new Combat(effect)
   }
 
-  launch() {
+  launch(restart = false) {
     const s = this.state
-    if (s.phase === 'flight' || s.phase === 'launch') return
+    if (s.phase === 'launch' || (!restart && s.phase === 'flight')) return
     const advancing = s.phase === 'clear'
     Object.assign(s, initialState(), {
       phase: 'launch', time: s.time,
@@ -94,7 +94,9 @@ export class Flight {
     this.bank = MathUtils.damp(this.bank, rates.y * 0.39, 9, dt)
     s.rot.multiply(this.delta.setFromAxisAngle(Z, this.bank + rates.z * dt)).normalize()
 
-    s.throttle = MathUtils.clamp(s.throttle + input.throttle * dt * 0.68, 0, 1)
+    s.throttle = input.throttleTarget === undefined
+      ? MathUtils.clamp(s.throttle + input.throttle * dt * 0.68, 0, 1)
+      : MathUtils.damp(s.throttle, input.throttleTarget, 19, dt)
     this.recharge -= dt
     s.boosting = input.turbo && (s.boosting || s.boost > 0.17)
     if (s.boosting) {

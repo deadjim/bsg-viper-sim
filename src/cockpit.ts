@@ -1,5 +1,7 @@
 import * as T from 'three'
+import { mobile } from './mobileViewport'
 import type { Controls, State } from './shared'
+import { cowling } from './cowling'
 import { Metal } from './cockpitMetal'
 import { screen, label, director, hsi, scope, spectrum, status } from './cockpitScreens'
 
@@ -51,101 +53,6 @@ function canopy() {
     }
   }
   return m.mesh()
-}
-
-// Curved cross sections and raised chines run the full length of the bonnet.
-// The last ring rolls over the chamfered titanium cap.
-function cowling() {
-  const panel = document.createElement('canvas')
-  panel.width = 1024
-  panel.height = 2048
-  const c = panel.getContext('2d', { willReadFrequently: true })!
-  c.fillStyle = '#e5ded2'
-  c.fillRect(0, 0, 1024, 2048)
-  c.fillStyle = '#c6380e'
-  c.fillRect(375, 0, 274, 2048)
-  c.fillStyle = '#4d4b49'
-  c.fillRect(0, 0, 1024, 104)
-  let seed = 923
-  const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296
-  for (let i = 0; i < 16000; i++) {
-    c.fillStyle = i % 2 ? '#ffffff13' : '#2418070e'
-    c.fillRect(random() * 1024, random() * 2048, random() * 5, random() * 74)
-  }
-  for (const x of [198, 826]) {
-    const dir = x < 512 ? -1 : 1
-    const relief = c.createLinearGradient(x - 45 * dir, 0, x + 115 * dir, 0)
-    relief.addColorStop(0, '#29262500')
-    relief.addColorStop(0.25, '#292625ac')
-    relief.addColorStop(0.43, '#39383290')
-    relief.addColorStop(0.48, '#ffffff89')
-    relief.addColorStop(0.69, '#f3efe800')
-    relief.addColorStop(0.83, '#312e2882')
-    relief.addColorStop(1, '#463e3400')
-    c.fillStyle = relief
-    c.fillRect(x - 45 * dir, 0, 160 * dir, 2048)
-    c.fillStyle = '#322e2b'
-    c.fillRect(x, 0, 5, 2048)
-    for (let y = 38; y < 2048; y += 88) c.fillRect(x - 13, y, 6, 8)
-    c.fillStyle = '#fffc'
-    c.fillRect(x + 6, 0, 3, 2048)
-  }
-  for (const y of [104, 296, 774, 1295, 1622, 1870, 1910]) {
-    c.fillStyle = '#4a4846'
-    c.fillRect(0, y, 1024, 9)
-    for (let x = 80; x < 1024; x += 96) c.fillRect(x, y + 24, 6, 10)
-    c.fillStyle = '#fffa'
-    c.fillRect(0, y + 10, 1024, 4)
-  }
-  const map = new T.CanvasTexture(panel)
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 8
-  const vertices: number[] = [],
-    uv: number[] = [],
-    index: number[] = []
-  const profile = [
-    [0, 0],
-    [0.47, -11],
-    [0.54, -21],
-    [0.6, -25],
-    [0.65, -10],
-    [0.68, -5],
-    [0.73, -4],
-    [0.78, -11],
-    [0.82, -38],
-    [0.9, -52],
-    [1, -136],
-    [1, -440],
-  ]
-  const cross = [
-    ...profile
-      .slice(1)
-      .reverse()
-      .map(([x, y]) => [-x, y]),
-    ...profile,
-  ]
-  for (const [z, width, height, v] of [
-    [-5000, 107, -288, 0],
-    [-4830, 134, -240, 0.05],
-    [-4520, 145, -238, 0.13],
-    [-2330, 230, -252, 0.54],
-    [-320, 316, -269, 1],
-  ]) {
-    for (let i = 0; i < cross.length; i++) {
-      const [x, y] = cross[i],
-        n = vertices.length / 3,
-        j = n - cross.length
-      vertices.push(x * width, height + y, z)
-      uv.push(0.5 + x * 0.5, 1 - v)
-      if (i && j >= 0) index.push(j - 1, n - 1, n, j - 1, n, j)
-    }
-  }
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(index)
-  geo.computeVertexNormals()
-  return new T.Mesh(geo, new T.MeshStandardMaterial({ map, roughness: 0.9, metalness: 0.36 }))
 }
 
 function switchBank(m: Metal, lights: Metal, x: number, y: number) {
@@ -217,6 +124,7 @@ function controls() {
 export class Cockpit {
   private root = new T.Group()
   private frame = canopy()
+  private nose = cowling()
   private panel = new T.Group()
   private handles = controls()
   private displays: ((s: State) => void)[] = []
@@ -230,7 +138,7 @@ export class Cockpit {
       handles: { stick, throttle },
     } = this
     this.root.position.z = -1
-    this.root.add(this.frame, panel, cowling())
+    this.root.add(this.frame, panel, this.nose)
     panel.add(stick, throttle)
     const m = new Metal(),
       light = new Metal()
@@ -395,7 +303,9 @@ export class Cockpit {
     base.height = h
     const ctx = base.getContext('2d', { willReadFrequently: true })!
     const pixels = new Uint8Array(w * h * 4)
-    const objects = [stick, throttle]
+    // In a portrait canopy the outer throttle is offscreen. Center the stick
+    // sprite in the clear glass so its crop never cuts through a canopy rail.
+    const objects = mobile && camera.aspect < 1.15 ? [stick] : [stick, throttle]
     const saved = objects.map((obj) => ({ position: obj.position.clone(), rotation: obj.rotation.clone() }))
     const faces = this.panel.children.filter((obj) => obj.userData.display)
     const project = (obj: T.Object3D, x = 0, y = 0) => {
@@ -410,7 +320,8 @@ export class Cockpit {
       root.visible = true
       for (const face of faces) face.visible = false
       objects.forEach((obj, i) => {
-        obj.position.set(i ? 122 : -122, 172 - this.panel.position.y / this.panel.scale.y, obj.position.z)
+        const x = objects.length === 1 ? 0 : i ? 122 : -122
+        obj.position.set(x, 172 - this.panel.position.y / this.panel.scale.y, obj.position.z)
         obj.rotation.set(0, 0, 0)
       })
       renderer.setRenderTarget(cache)
@@ -502,9 +413,13 @@ export class Cockpit {
     const k = Math.tan(T.MathUtils.degToRad(this.camera.fov / 2)) / 450
     this.root.scale.set(k, k, 1 / 1100)
     this.frame.scale.x = this.camera.aspect / 1.6
-    const size = Math.min(1, this.camera.aspect / 1.45)
+    // Retain the three primary instruments across a narrow portrait canopy.
+    const size = Math.min(1, this.camera.aspect / (mobile ? 0.78 : 1.45))
     this.panel.scale.set(size, size, 1)
     this.panel.position.y = (size - 1) * 450
+    // Match the lower end of the taper to the crash pad on narrow displays.
+    this.nose.scale.set(size, size, 1)
+    this.nose.position.y = this.panel.position.y * 1.7
     const { stick, throttle } = this.handles
     const smooth = (a: number, b: number) => T.MathUtils.damp(a, b, 13, dt)
     stick.position.set(

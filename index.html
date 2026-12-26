@@ -3,6 +3,19 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
+  <style>html { background:#05090e } body { visibility:hidden }</style>
+  <script type="module">
+    // Choose the entry before fetching the desktop scene, CSS and fonts.
+    const url = new URL(location.href)
+    const touch = matchMedia('(pointer: coarse)').matches ||
+      /iPhone|iPad|iPod|Android/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+    if (!url.searchParams.has('desktop') && touch) {
+      location.replace('./mobile.html' + url.search + url.hash)
+    } else {
+      import('./src/desktop.ts')
+    }
+  </script>
   <meta name="theme-color" content="#080d14">
   <link rel="icon" href="data:,">
   <title>Viper Mk I · Battlestar Galactica Flight Simulator</title>
@@ -89,7 +102,7 @@
     <div id="modesSlot"></div>
     <dl id="keys"></dl>
     <button class="primary" id="resume">Resume</button>
+    <a class="switch" href="./mobile.html">Switch to touch controls</a>
   </section>
-  <script type="module" src="/src/main.ts"></script>
 </body>
 </html>
