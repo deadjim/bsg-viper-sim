@@ -20,7 +20,9 @@ export function adaptiveDetail(scene: T.Scene) {
     }
     const full: T.BufferGeometry = obj.geometry
     const sizes: number[] | undefined = full.userData.partSizes
-    if (!sizes || sizes.length < 2 || full.index) return
+    // Keep batched inscriptions and Caprica practical lights together.
+    // Removing individual lamps disconnects their pavement reflections.
+    if (!sizes || sizes.length < 2 || full.index || mat.userData.keepBatch) return
     if (mat instanceof T.MeshStandardMaterial && mat.roughness >= 0.92 && mat.metalness < 0.3 && mat.map) {
       const light = new T.MeshLambertMaterial({
         color: mat.color,
@@ -29,7 +31,7 @@ export function adaptiveDetail(scene: T.Scene) {
         bumpMap: mat.bumpMap,
         bumpScale: mat.bumpScale,
         side: mat.side,
-        emissive: 0x11141b,
+        emissive: mat.userData.sunBaked ? 0x281d13 : 0x11141b,
       })
       light.onBeforeCompile = mat.onBeforeCompile
       surfaces.push({ mesh: obj, full: mat, light })
@@ -47,7 +49,8 @@ export function adaptiveDetail(scene: T.Scene) {
       for (let i = 0; i < count; i++) box.expandByPoint(point.fromBufferAttribute(pos, offset + i))
       box.getSize(span)
       const far = box.getCenter(point).length() > 34
-      const limit = far ? 3.9 : architecture ? 1.02 : 0.57
+      const centerZ = point.z
+      const limit = far ? 3.9 : mat.userData.sunBaked && centerZ < -23 ? 0.41 : architecture ? 1.02 : 0.57
       if (span.length() > limit && (!far || span.x * span.y + span.y * span.z + span.x * span.z > 4.1)) {
         for (let i = 0; i < count; i++) index.push(offset + i)
       }
@@ -60,7 +63,10 @@ export function adaptiveDetail(scene: T.Scene) {
     light.boundingSphere = full.boundingSphere
     levels.push({ mesh: obj, full, light })
   })
+  let previous: boolean | undefined
   return (low: boolean, dispose = false) => {
+    if (!dispose && previous === low) return
+    previous = low
     for (const { mesh, count } of debris) mesh.count = low ? Math.round(count * 0.36) : count
     // Relief maps sampled at grazing angles are particularly expensive
     // on a fill-limited GPU. Keep mip filtering and reduce anisotropy.

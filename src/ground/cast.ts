@@ -39,18 +39,21 @@ export function cast(scene: T.Scene, game: Battle, actor: ReturnType<typeof crea
   const sun = new T.Vector2(-light.position.x, -light.position.z).multiplyScalar(1 / light.position.y)
   const { root, body, head, sides, weapon, muzzle } = actor
   const links = [
-    [body, head, 0.279],
-    [head, head, 0.183],
+    [body, head, 0.228],
+    [head, head, 0.161],
     [weapon, muzzle, 0.066],
-    ...sides.flatMap(({ thigh, boot, foot, heel, toe, upper, wrist }) => [
-      [thigh, boot, 0.12],
-      [boot, foot, 0.11],
+    ...sides.flatMap(({ thigh, boot, foot, heel, toe, upper, wrist, hand }) => [
+      [thigh, boot, 0.096],
+      [boot, foot, 0.081],
       [foot, heel, 0.091],
       [heel, toe, 0.09],
-      [upper, wrist, 0.145],
-      [wrist, weapon, 0.081],
+      [upper, wrist, 0.096],
+      [wrist, hand, 0.081],
     ]),
   ] as [T.Object3D, T.Object3D, number][]
+  // The lattice includes several square metres outside the projection.
+  // Reject those pixels before evaluating the articulated silhouette.
+  const bounds = new T.Vector4()
   const bones = links.map(() => new T.Vector4())
   // Match the battlefield triangle lattice exactly. Snapping under the
   // actor avoids both z-fighting on slopes and a per-frame height upload.
@@ -68,6 +71,7 @@ export function cast(scene: T.Scene, game: Battle, actor: ReturnType<typeof crea
         origin: { value: origin },
         sun: { value: sun },
         bone: { value: bones },
+        bounds: { value: bounds },
         radius: { value: links.map((l) => l[2]) },
       },
       transparent: true,
@@ -82,9 +86,11 @@ export function cast(scene: T.Scene, game: Battle, actor: ReturnType<typeof crea
       }`,
       fragmentShader: `
       varying vec2 p;
+      uniform vec4 bounds;
       uniform vec4 bone[${links.length}];
       uniform float radius[${links.length}];
       void main(){
+        if(any(lessThan(p,bounds.xy)) || any(greaterThan(p,bounds.zw))) discard;
         float d=4.;
         for(int i=0;i<${links.length};i++){
           vec2 a=p-bone[i].xy;
@@ -92,8 +98,10 @@ export function cast(scene: T.Scene, game: Battle, actor: ReturnType<typeof crea
           vec2 v=a-b*clamp(dot(a,b)/max(dot(b,b),1.e-5),0.,1.);
           d=min(d,length(v)-radius[i]);
         }
-        float penumbra=.016+length(p)*.009;
-        float shadow=(1.-smoothstep(-penumbra,penumbra,d))*${desert ? '0.82' : '0.69'};
+        // Diffuse sky fill in open sand softens the broad projection.
+        // Keep a darker loaded-boot contact from the sole patches.
+        float penumbra=.018+min(.064,length(p)*.018);
+        float shadow=(1.-smoothstep(-penumbra,penumbra,d))*${desert ? '0.56' : '0.59'};
         gl_FragColor=vec4(.005,.004,.009,shadow);
       }`,
     }),
@@ -128,10 +136,16 @@ export function cast(scene: T.Scene, game: Battle, actor: ReturnType<typeof crea
       lastZ = z
       p.needsUpdate = true
     }
+    bounds.set(Infinity, Infinity, -Infinity, -Infinity)
     for (let i = 0; i < links.length; i++) {
       project(links[i][0], a)
       project(links[i][1], b)
       bones[i].set(a.x, a.z, b.x, b.z)
+      const margin = links[i][2] + 0.09
+      bounds.x = Math.min(bounds.x, Math.min(a.x, b.x) - margin)
+      bounds.y = Math.min(bounds.y, Math.min(a.z, b.z) - margin)
+      bounds.z = Math.max(bounds.z, Math.max(a.x, b.x) + margin)
+      bounds.w = Math.max(bounds.w, Math.max(a.z, b.z) + margin)
     }
   }
 }

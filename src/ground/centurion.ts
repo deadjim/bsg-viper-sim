@@ -2,13 +2,14 @@ import * as T from 'three'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 
+import { costume as size } from './costume'
 import { wear } from './finishes'
 export { chromeEnvironment } from './finishes'
 
 type Finish = [number, number, number] // color, metalness, roughness
-const suit: Finish = [0x171620, 0.31, 0.32],
+const suit: Finish = [0x282931, 0.18, 0.235],
   rubber: Finish = [0x07070a, 0.32, 0.52],
-  gun: Finish = [0x353940, 0.68, 0.36],
+  gun: Finish = [0x454951, 0.57, 0.32],
   steel: Finish = [0xaab0bd, 0.84, 0.25],
   slot: Finish = [0x000000, 0.95, 0.91]
 const V = T.Vector3,
@@ -151,7 +152,7 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
   p.loft(
     chrome,
     [
-      [17, 136, 150],
+      [17, 140, 150],
       [56, 133, 146],
       [89, 122, 135],
       [115, 106, 117],
@@ -189,21 +190,21 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
   // Pressed ridge above the eye. The peak dips at the bridge of the nose
   // and curls outward into the heavier ear guards.
   p.sheet(chrome, [
-    [7, 125, 161, 44, 15],
-    [9, 124, 177, 49, 15],
-    [12, 124, 183, 51, 17],
+    [5, 125, 161, 44, 17],
+    [8, 124, 177, 49, 17],
+    [10, 124, 183, 51, 18],
     [18, 124, 182, 53, 16],
     [33, 124, 171, 48, 14],
     [39, 123, 160, 44, 13],
   ])
   // Swept sagittal crest with rolled rim, drawn as front-to-back arc sections.
   const arc = [
-    [158, 26],
-    [151, 65],
-    [127, 135],
-    [97, 186],
-    [64, 213],
-    [4, 210],
+    [176, 28],
+    [171, 65],
+    [147, 135],
+    [118, 186],
+    [88, 213],
+    [28, 212],
     [-58, 188],
     [-117, 131],
     [-147, 60],
@@ -226,20 +227,20 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
         [-19, 0.71],
         [0, 0.62],
       ][Math.round(t * 9)]
-      return new V(x * (0.76 + y / 770), y * s, z * s)
+      return new V(x * (0.84 + y / 840), y * s, z * s)
     },
     9,
   )
   p.loft(
     chrome,
     [
-      [-173, 123, 147, 8],
-      [-165, 132, 153, 8],
-      [-65, 120, 139, 4],
+      [-173, 132, 147, 8],
+      [-165, 139, 153, 8],
+      [-65, 113, 139, 4],
       [-53, 142, 152],
       [-47, 145, 155],
-      [-14, 142, 154],
-      [-10, 139, 151],
+      [-22, 142, 154],
+      [-18, 139, 151],
     ],
     0.69,
     32,
@@ -247,12 +248,14 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
   // Faceted cheeks leave a trapezoidal cutout around the breathing grille.
   for (const s of [-1, 1]) {
     const edges: Row[] = [
-      [-170, 83, 182, 128, 120],
-      [-163, 76, 193, 133, 123],
-      [-65, 44, 186, 110, 130],
-      [-41, 34, 180, 110, 133],
+      [-170, 83, 182, 136, 120],
+      [-163, 76, 193, 139, 123],
+      [-134, 67, 194, 132, 128],
+      [-97, 53, 193, 123, 135],
+      [-65, 38, 187, 111, 131],
+      [-46, 31, 184, 108, 134],
       [-22, 24, 166, 111, 127],
-      [-12, 24, 158, 110, 124],
+      [-18, 24, 158, 110, 124],
     ]
     p.grid(
       edges,
@@ -261,35 +264,40 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
         const [u, d] = [
           [0, -15],
           [0.08, 0],
-          [0.25, 1],
-          [0.85, -5],
+          [0.23, 7],
+          [0.48, 12],
+          [0.71, 10],
+          [0.87, 4],
           [1, -10],
           [1, -32],
-        ][Math.round((s === 1 ? t : 1 - t) * 5)]
+        ][Math.round((s === 1 ? t : 1 - t) * 7)]
         return new V(s * T.MathUtils.lerp(x, x2, u), y, T.MathUtils.lerp(z, z2, u) + d)
       },
-      5,
+      7,
     )
   }
+  // The solid nose beneath the black visor overhangs the top slat.
   p.sheet(chrome, [
-    [-45, 42, 181, 6],
-    [-39, 47, 184, 7],
+    [-68, 41, 182, 8],
+    [-64, 45, 190, 10],
+    [-56, 51, 191, 13],
+    [-37, 55, 183, 14],
     [-24, 56, 175, 14],
-    [-11, 56, 162, 6],
+    [-17, 56, 162, 6],
   ])
   p.sheet(slot, [
     [-170, 83, 175, 21],
-    [-41, 40, 169, 8],
+    [-65, 40, 169, 8],
   ])
   for (let i = 0; i < 8; i++) {
-    const y = -164 + i * 15,
-      w = 77 - 5 * i,
-      z = 183 - i * 1.55
-    p.sheet(gold ? suit : [0x89909a, 0.82, 0.26], [
-      [y, w, z - 6, 14],
-      [y + 2, w, z, 14],
-      [y + 11, w - 4, z - 1, 14],
-      [y + 12, w - 4, z - 5, 14],
+    const y = -164 + i * 12,
+      w = 76 - 5.6 * i,
+      z = 183 - i * 1.05 + Math.sin(i * 0.46) * 4
+    p.sheet(gold ? suit : [0xa3a7ab, 0.72, 0.3], [
+      [y, w, z - 6, 20],
+      [y + 2, w, z, 20],
+      [y + 9, w - 4, z - 1, 20],
+      [y + 10, w - 4, z - 5, 20],
     ])
   }
   // Continuous wraparound ear flanges meet both visor lips.
@@ -315,9 +323,9 @@ function helmet(chrome: Finish, gold: boolean, low: boolean) {
   }
   // The visor remains a single uninterrupted slit across the brow.
   p.sheet(chrome, [
-    [-23, 30, 177, 3],
-    [-13, 36, 167, 3],
-    [-10, 37, 158, 4],
+    [-29, 29, 177, 3],
+    [-18, 36, 167, 3],
+    [-15, 37, 158, 4],
   ])
   return p.mesh()
 }
@@ -327,37 +335,49 @@ function trunk(m: Finish, gold: boolean, low: boolean) {
   p.loft(
     suit,
     [
-      [-145, 65, 86],
+      [-145, 48, 86],
       [-113, 152, 126, 0, -19],
       [-66, 205, 135],
       [-37, 210, 140],
       [128, 189, 118],
       [300, 224, 147],
-      [421, 259, 151],
-      [492, 275, 142],
-      [521, 111, 100],
+      [421, 195, 151],
+      [546, 205, 137],
+      [632, 111, 100],
     ],
     0.95,
   )
   for (let i = 0; i < 22; i++)
     p.band(suit, -76 + i * 14, 215 - 10 * Math.sin(i * 0.21), 13, 158 - 8 * Math.sin(i * 0.21))
-  p.band(rubber, 79, 217, 98, 165)
+  p.band(rubber, 79, 217, 108, 165)
   for (let i = 0; i < 14; i++) {
     const a = (i * PI) / 7,
       x = Math.sin(a),
       z = Math.cos(a)
-    p.box(m, x * 217, 80, z * 164, 80, 99, 23, 6, a)
-    p.box(gun, x * 228, 80, z * 175, 67, 86, 7, 3, a)
-    p.box(m, x * 231, 80, z * 178, 60, 78, 9, 4, a)
+    p.box(m, x * 217, 80, z * 164, 84, 111, 23, 6, a)
+    p.box(gun, x * 228, 80, z * 175, 71, 96, 7, 3, a)
+    // The flat buckle is set in a narrow rolled-edge frame. Keep that
+    // edge on the fast path where the box loses its rounded bevel.
+    p.box(m, x * 231, 80, z * 178, 62, 87, 9, 4, a)
+    if (low) for (const dy of [-45, 45]) p.box([m[0], 0.7, 0.23], x * 233, 80 + dy, z * 180, 64, 5, 7, 0, a)
   }
+  // The ribbed waist and leather yoke fill the belt right out to the
+  // side buckles. Preserve the shoulder and collar dimensions separately.
+  for (const piece of p.pieces) piece.scale(1.055, 1, 1.04)
+  const breastplate = p.pieces.length
   p.loft(
     m,
     [
-      [204, 182, 141, 9],
-      [221, 227, 178, 10],
-      [252, 246, 189, 12],
-      [307, 244, 191, 12],
-      [361, 231, 174, 11],
+      // Rolled return under the two lower lobes with an inset waist.
+      [204, 164, 130, 9],
+      [207, 193, 155, 10],
+      [216, 218, 170, 11],
+      [235, 236, 184, 12],
+      [263, 245, 192, 13],
+      [287, 247, 194, 12],
+      [315, 244, 190, 11],
+      [337, 238, 184, 10],
+      [354, 225, 176, 9],
       [371, 206, 162, 9],
     ],
     0.85,
@@ -366,13 +386,16 @@ function trunk(m: Finish, gold: boolean, low: boolean) {
     m,
     [
       [349, 207, 173, 12],
-      [358, 229, 196, 16],
-      [368, 244, 201, 17],
-      [391, 248, 200, 16],
-      [439, 244, 184, 12],
-      [475, 233, 163, 8],
-      [495, 223, 148, 9],
-      [519, 174, 126],
+      [356, 225, 193, 15],
+      [364, 232, 200, 17],
+      [377, 234, 204, 17],
+      [402, 230, 202, 16],
+      [432, 221, 194, 13],
+      [459, 208, 181, 11],
+      [481, 190, 166, 9],
+      [498, 171, 150, 7],
+      [511, 150, 134, 6],
+      [519, 126, 118],
     ],
     0.8,
   )
@@ -391,6 +414,9 @@ function trunk(m: Finish, gold: boolean, low: boolean) {
     ])
   }
   p.box(m, 0, 341, 209, 10, 31, 9, 4)
+  for (const plate of p.pieces.slice(breastplate))
+    plate.scale(size.chest / 496, 1.075, 0.94).translate(0, 2, 0)
+  const collar = p.pieces.length
   p.band(rubber, 562, 105, 146, 103)
   for (let i = 0; i < 5; i++) p.band(suit, 538 + i * 16, 115, 14, 111)
   p.loft(
@@ -399,24 +425,30 @@ function trunk(m: Finish, gold: boolean, low: boolean) {
       [486, 123, 138],
       [512, 144, 162],
       [551, 198, 178, -10, -31],
-      [604, 227, 198, -13, -76],
-      [651, 248, 218, -21, -110],
-      [665, 246, 216, -21, -111],
-      [661, 229, 199, -21, -109],
+      // The top falls by forty millimetres at the rear, holding
+      // the forward lip and keeping the scanner clear in profile.
+      [590, 224, 198, -13, -62],
+      [643, 248, 218, -21, -90],
+      [654, 246, 216, -21, -91],
+      [650, 229, 199, -21, -89],
       [545, 119, 118, -8, -33],
     ],
-    0.78,
+    0.61,
+    16,
   )
   p.sheet(m, [
-    [453, 101, 194, 8],
-    [457, 105, 204, 8],
-    [534, 81, 197, 7],
-    [544, 71, 179, 7],
+    [460, 106, 197, 3],
+    [464, 108, 210, 3],
+    [470, 108, 211, 3],
+    [528, 89, 205, 3],
+    [538, 89, 204, 3],
+    [544, 85, 180, 3],
   ])
   p.sheet(gold ? suit : [0x89909a, 0.82, 0.26], [
-    [467, 87, 205, 7],
-    [527, 70, 199, 7],
+    [471, 94, 213, 4],
+    [527, 76, 208, 4],
   ])
+  for (const piece of p.pieces.slice(collar)) piece.scale(size.collar / 496, 1, 0.91).translate(0, 108, 0)
   if (gold)
     p.grid(
       [
@@ -425,7 +457,7 @@ function trunk(m: Finish, gold: boolean, low: boolean) {
         [84, 211, -201, -70],
         [538, 218, -180, -83],
       ],
-      [0x86502a, 0.61, 0.41],
+      [0x342c26, 0.35, 0.58],
       ([y, w, z, d = 0], t) => {
         const u = t * 2 - 1,
           fold = Math.cos(12 * PI * t)
@@ -457,25 +489,28 @@ function limbs(m: Finish, low: boolean) {
   ])
   upper.oval(suit, 0, -300, 0, 71, 73, 69)
   upper.band(m, -205, 93, 96, 95)
+  const pauldron = upper.pieces.length
   upper.loft(m, [
     [-86, 101, 108],
     [-84, 125, 139],
     [-76, 129, 141],
     [-69, 125, 136],
     [-45, 121, 134],
-    [-8, 109, 119],
-    [24, 88, 98],
-    [46, 66, 72],
+    [-8, 116, 123],
+    [24, 97, 106],
+    [46, 75, 82],
     [62, 36, 43],
     [69, 1, 1],
   ])
+  // Rounded cap sits high over the sleeve, overlapping the arm band.
+  upper.pieces[pauldron].scale(1, 0.76, 1).translate(0, 10, 0)
   wrist.loft(suit, [
     [-311, 57, 54],
     [-219, 62, 64],
     [-36, 70, 73],
     [0, 66, 64],
   ])
-  if (!low) for (let i = 0; i < 6; i++) wrist.band(rubber, -24 - i * 14, 73, 13, 74)
+  for (let i = 0; i < 6; i += low ? 2 : 1) wrist.band(rubber, -24 - i * 14, 73, low ? 20 : 13, 74)
   wrist.loft(m, [
     [-286, 56, 56],
     [-282, 71, 71],
@@ -492,7 +527,7 @@ function limbs(m: Finish, low: boolean) {
   }
   // The costume has glossy vinyl thighs. Dark, pressed covers protect
   // the fronts without turning the legs into two more silver columns.
-  const blackPlate: Finish = [0x23242a, 0.47, 0.244]
+  const blackPlate: Finish = [0x343640, 0.24, 0.18]
   const piping: Finish = [0x7c7e83, 0.81, 0.23]
   thigh.loft(suit, [
     [-463, 70, 69],
@@ -587,29 +622,36 @@ function limbs(m: Finish, low: boolean) {
         22,
       )
     }
-    for (let i = 0; i < 3; i++) {
-      const y = -396 - i * 21
-      thigh.loft(suit, [
-        [y - 12, 75, 82, 0, 7],
-        [y - 4, 91, 95, 0, 5],
-        [y, 93, 96, 0, 4],
-        [y + 9, 76, 83, 0, 7],
-      ])
-    }
     for (let j = 0; j < 3; j++) upper.band(suit, -251 - j * 16, 84 - j * 2, 16, 82 - j)
   }
-  boot.oval(rubber, 0, 0, 0, 83, 83, 85)
+  // Soft black folds run into the knee guard. Catch narrow, uneven
+  // highlights across the front of the joint rather than exposing hinges.
+  boot.oval(suit, 0, 7, 0, 90, 96, 99)
+  boot.loft(
+    suit,
+    [
+      [12, 82, 83, 0, 4],
+      [29, 90, 88, 4, 2],
+      [46, 93, 91, 2, -9],
+      [58, 87, 81, 0, -13],
+      [73, 83, 78, 0, -14],
+    ],
+    0.95,
+    15,
+  )
   boot.loft(suit, [
     [-435, 58, 66],
-    [-387, 63, 69],
-    [-325, 68, 72],
+    [-390, 60, 65],
+    [-352, 61, 67, 0, 2],
+    [-328, 65, 71, -1, -4],
+    [-300, 73, 78, -2, -7],
     [-218, 84, 89, -9],
     [-137, 89, 96, -13],
     [-72, 82, 83],
     [-18, 75, 77],
   ])
-  // Raised rolled lip around a flexible knee cup and the two pivot pins.
-  boot.sheet(piping, [
+  // The knee cup sits under a dark, bound hem.
+  boot.sheet(suit, [
     [-85, 43, 85, 18, 13],
     [-58, 73, 102, 54, 18],
     [-20, 85, 108, 68, 8],
@@ -625,23 +667,19 @@ function limbs(m: Finish, low: boolean) {
     [68, 50, 95, 19, -12],
     [74, 41, 90, 12, -10],
   ])
-  for (const s of [-1, 1]) {
-    boot.add(new T.CylinderGeometry(32, 32, 16, low ? 6 : 16).rotateZ(PI / 2), blackPlate, s * 82, -2, 6)
-    if (!low) {
-      boot.add(new T.CylinderGeometry(20, 20, 6, 16).rotateZ(PI / 2), m, s * 91, -2, 6)
-      boot.add(new T.CylinderGeometry(12, 12, 4, 8).rotateZ(PI / 2), gun, s * 95, -2, 6)
-    }
-  }
+  // Preserve a soft bend where the top of the guard meets the thigh.
+  for (const part of boot.pieces.slice(-2)) part.scale(0.94, 0.84, 0.91).translate(0, -8, 0)
   // The lower plates pick up the low-angle bounce from dusty ground.
   const greave: Finish = [m[0] === 0xd6a965 ? 0xe4be79 : 0xe1e6ed, 0.91, 0.165]
   // Thin rolled flanges run down either side of the convex greave.
+  const shin = boot.pieces.length
   boot.loft(
     greave,
     [
-      [-242, 75, 80, -3, -24],
-      [-239, 86, 92, -4, -23],
-      [-232, 88, 97, -5, -22],
-      [-218, 88, 98, -6, -21],
+      [-248, 69, 80, -3, -24],
+      [-245, 79, 92, -4, -23],
+      [-238, 81, 97, -5, -22],
+      [-218, 83, 98, -6, -21],
       [-196, 93, 104, -8, -19],
       [-121, 101, 111, -8, -6],
       [-92, 101, 111, -8, -9],
@@ -651,32 +689,30 @@ function limbs(m: Finish, low: boolean) {
     0.81,
   )
   boot.sheet(greave, [
-    [-266, 8, 95, 1],
-    [-256, 37, 99, 7, 8],
+    [-272, 8, 95, 1],
+    [-262, 37, 99, 7, 8],
     [-237, 53, 103, 13, 13],
     [-160, 68, 114, 21, 4],
     [-109, 69, 114, 20, 7],
     [-96, 58, 106, 13, 5],
   ])
+  for (const piece of boot.pieces.slice(shin)) piece.scale(1, 1.18, 1).translate(0, 26, 0)
   if (!low) {
     for (const s of [-1, 1]) {
       for (const [y, x, z] of [
         [-118, 56, 100],
-        [-225, 40, 99],
+        [-242, 40, 99],
       ])
         boot.oval(steel, s * x, y, z, 4.5, 4.5, 4.5)
     }
-    for (let i = 0; i < 3; i++) {
-      const y = -316 - i * 19,
-        w = 77 - i
-      boot.loft(suit, [
-        [y - 8, w - 10, w - 5, 0, -7],
-        [y - 4, w, w + 3, 0, -5],
-        [y, w + 1, w + 5, 0, -7],
-        [y + 7, w - 9, w - 3, 0, -7],
-      ])
-    }
-    boot.band(blackPlate, -384, 73, 21, 80)
+    // One asymmetric fold across the vamp. The tapered black shaft
+    // runs up into the shin plate without a stack of separate rings.
+    boot.sheet(suit, [
+      [-371, 42, 59, 28, 10],
+      [-363, 47, 71, 35, 7],
+      [-358, 53, 74, 41, 4],
+      [-348, 48, 62, 28, 2],
+    ])
   }
   // Ankle pivot is 150 mm above the tread. A shaped last and an overlapping
   // inset toe cap close the gap between the vamp and the outside welt.
@@ -688,8 +724,9 @@ function limbs(m: Finish, low: boolean) {
       [-75, 78, 138, 55, -5],
       [-44, 75, 108, 32, -25],
       [-8, 71, 82, 10, -22],
-      [36, 66, 72, 0, -9],
-      [54, 52, 64, 0],
+      [22, 63, 71, 0, -9],
+      [44, 60, 66, 0, -8],
+      [66, 54, 58, 0],
     ],
     0.72,
   )
@@ -697,7 +734,7 @@ function limbs(m: Finish, low: boolean) {
     rubber,
     [
       [-150, 1, 1, 58],
-      [-150, 82, 155, 58, 2],
+      [-150, 82, 155, 58],
       [-141, 87, 162, 60, 3],
       [-119, 88, 162, 60, 5],
       [-110, 86, 159, 60, 6],
@@ -706,7 +743,7 @@ function limbs(m: Finish, low: boolean) {
     0.62,
   )
   foot.loft(
-    m,
+    [greave[0], 0.875, 0.14],
     [
       [-107, 69, 67, 152],
       [-101, 76, 72, 150],
@@ -719,12 +756,22 @@ function limbs(m: Finish, low: boolean) {
     ],
     0.71,
   )
+  foot.band([0x41434a, 0.25, 0.48], -114, 88, 9, 161, 60)
   if (!low) {
-    foot.band(blackPlate, -10, 73, 27, 94, 17)
     for (let j = 0; j < 8; j++) foot.box(rubber, 0, -145, -72 + j * 36, 156, 11, 22, 4)
     for (const s of [-1, 1]) foot.box(piping, s * 74, -9, 23, 6, 23, 34, 2)
   }
-  return { upper: upper.mesh(), wrist: wrist.mesh(), thigh: thigh.mesh(), boot: boot.mesh(), foot: foot.mesh() }
+  // Scale the forms before parenting. A scale on the articulated pivot
+  // would shear the ankle or change the child segment's reach.
+  for (const piece of thigh.pieces) piece.scale(0.95, size.thigh / 460, 0.97)
+  for (const piece of boot.pieces) piece.scale(0.85, size.shin / 400, 0.91)
+  return {
+    upper: upper.mesh(),
+    wrist: wrist.mesh(),
+    thigh: thigh.mesh(),
+    boot: boot.mesh(),
+    foot: foot.mesh(),
+  }
 }
 
 function blaster(low: boolean) {
@@ -733,8 +780,13 @@ function blaster(low: boolean) {
   p.box(gun, 0, 6, -336, 80, 98, 122, 5)
   p.box(suit, 0, 8, -403, 84, 124, 26, 4)
   p.box(gun, 0, 31, -92, 95, 109, 237, 11)
-  p.box(suit, 0, -68, -145, 58, 106, 58, 7)
-  p.box(gun, 0, -77, 161, 58, 106, 58, 7)
+  p.box(gun, 0, -93, -145, 52, 139, 55, 7)
+  p.box(steel, 0, -160, -145, 62, 9, 62, 4)
+  p.box(steel, 0, -62, -86, 15, 35, 9, 4)
+  p.box(gun, 0, -85, -94, 23, 8, 68, 3)
+  p.box(gun, 0, -65, -63, 19, 48, 7, 3)
+  p.box(gun, 0, -92, 161, 58, 138, 58, 7)
+  p.box(steel, 0, -157, 161, 61, 9, 64, 4)
   for (const s of [-1, 1]) {
     p.box(rubber, s * 46, 30, -92, 8, 70, 202, 4)
     if (!low) {
@@ -773,18 +825,92 @@ function blaster(low: boolean) {
     },
     4,
   )
-  for (const s of [-1, 1]) {
-    const z = s === 1 ? 161 : -145
-    p.box(suit, s * 44, -76, z, 68, 112, 103, 30)
-    if (!low) {
-      p.box(suit, s * 69, -75, z - 14, 30, 85, 88, 12)
-      for (let j = 0; j < 4; j++) {
-        p.box(suit, s * 63, -40 - j * 24, z + 39 - j * 4, 42, 23, 65 - j * 6, 10, s * 0.26)
-        p.box(suit, s * 38, -40 - j * 24, z + 59 - j * 4, 48, 23, 30, 9, -s * 0.2)
-      }
-    }
-    for (let j = 0; j < 4; j++) p.box(suit, -s * 23, -40 - j * 24, z + 28 - j * 3, 52, 23, 77 - j * 5, 11)
-    p.oval(suit, s * 17, -37, z - 37, 37, 28, 36)
+  return p.mesh()
+}
+
+// Gloves have their own pivots so the rifle can fall away from the hands.
+// Offsets are relative to the two handles, rotated with the receiver.
+function glove(s: number, low: boolean) {
+  const p = new Part(low)
+  const leather: Finish = [0x504f57, 0.16, 0.26]
+  const piping: Finish = [0x878288, 0.28, 0.33]
+  p.oval(suit, -s * 2, 1, 0, 36, 61, 53)
+  p.oval(leather, s * 16, 5, -11, 22, 46, 47)
+  // Bent fingers follow the handle around its front edge. Keep a rounded
+  // section even at distance, with a separate welt on the first knuckle.
+  function finger(path: number[][], radius: number, tint: Finish) {
+    const line = new T.CatmullRomCurve3(path.map(([x, y, z]) => new V(s * x, y, z)))
+    p.add(new T.TubeGeometry(line, low ? 5 : 9, radius, low ? 5 : 8), tint)
+  }
+  for (let j = 0; j < 4; j++) {
+    const trigger = s < 0 && j === 0
+    const z = (trigger ? 72 : 58) - j * 3,
+      y = 37 - j * 24
+    finger(
+      [
+        [20, y - 5, -12],
+        [19, y - 4, z - 29],
+        [10, y - 2, z - 10],
+        [-13, y + 1, z],
+        [-44, y + 4, z + 3],
+        [-69, y + 5, z - 1],
+        [-85, y + 4, z - 12],
+        [-88, y, trigger ? 48 : 11],
+        [-81, y - 1, trigger ? 40 : -7],
+      ],
+      j === 3 ? 10 : 11.4,
+      leather,
+    )
+    finger(
+      [
+        [16, y + 7, z - 13],
+        [7, y + 8, z + 1],
+        [-3, y + 8, z + 5],
+      ],
+      1.65,
+      piping,
+    )
+  }
+  if (s > 0) {
+    // Left thumb rides over the ridged forward housing.
+    finger(
+      [
+        [5, 24, -24],
+        [14, 69, -28],
+        [11, 112, -21],
+        [8, 147, -6],
+        [-7, 164, 9],
+        [-37, 168, 24],
+        [-62, 166, 38],
+        [-82, 160, 44],
+      ],
+      16,
+      leather,
+    )
+    p.oval(leather, -82, 160, 44, 17, 16, 19)
+    finger(
+      [
+        [-16, 179, 16],
+        [-42, 183, 28],
+        [-64, 181, 40],
+      ],
+      1.9,
+      piping,
+    )
+  } else {
+    finger(
+      [
+        [10, 19, -26],
+        [-8, 47, -48],
+        [-31, 56, -47],
+        [-67, 53, -37],
+        [-93, 55, -24],
+        [-104, 74, 6],
+      ],
+      15,
+      leather,
+    )
+    p.oval(leather, 104, 74, 6, 15, 16, 18)
   }
   return p.mesh()
 }
@@ -792,7 +918,13 @@ function blaster(low: boolean) {
 const prototypes = new Map<number, ReturnType<typeof assemble>>()
 function assemble(gold: boolean, low: boolean) {
   const m: Finish = [gold ? 0xd6a965 : 0xbfc4cc, 0.993, 0.133]
-  return { body: trunk(m, gold, low), helmet: helmet(m, gold, low), weapon: blaster(low), ...limbs(m, low) }
+  return {
+    body: trunk(m, gold, low),
+    helmet: helmet(m, gold, low),
+    weapon: blaster(low),
+    gloves: [glove(-1, low), glove(1, low)],
+    ...limbs(m, low),
+  }
 }
 function glowMap() {
   const c = document.createElement('canvas')
@@ -809,7 +941,7 @@ function glowMap() {
 let bloom: T.Texture | undefined
 
 // A close contact layer follows each loaded boot independently. The broader
-// cast shadow belongs to the scene. Avoid two more draws on the far LOD.
+// cast shadow belongs to the scene. Share both layers across LODs.
 function soleContact() {
   const c = document.createElement('canvas')
   c.width = c.height = 64
@@ -822,7 +954,7 @@ function soleContact() {
   paint.fillStyle = g
   paint.fillRect(0, 0, 64, 64)
   const contact = new T.Mesh(
-    new T.PlaneGeometry(0.52, 0.75).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(0.39, 0.63).rotateX(-Math.PI / 2),
     new T.MeshBasicMaterial({ map: new T.CanvasTexture(c), depthWrite: false, transparent: true }),
   )
   contact.geometry.userData.cached = true
@@ -844,8 +976,10 @@ export function createCenturion(gold: boolean, low = false) {
   rig.scale.setScalar(0.001)
   rig.add(body)
   body.add(head, weapon)
-  head.position.set(0, 767, 22)
-  head.scale.set(1.018, 1.104, 1.04)
+  // 213 x 1.006 to -164 in the unscaled crest and grille lofts.
+  const helmetY = size.helmet / (213 * 1.006 + 164)
+  head.position.set(0, size.height - size.body - 213 * 1.006 * helmetY, 36)
+  head.scale.set(size.width / 302, helmetY, 0.95)
   const muzzle = new T.Object3D()
   muzzle.position.set(0, 21, 523)
   weapon.add(muzzle)
@@ -861,7 +995,7 @@ export function createCenturion(gold: boolean, low = false) {
     new T.SphereGeometry(1, 12, 8),
     new T.MeshBasicMaterial({ color: 0xff2112, toneMapped: false }),
   )
-  scanner.scale.set(21, 4, 4)
+  scanner.scale.set(21, 2.3, 3.6)
   head.add(scanner)
   // Keep at least a few pixels of scanner glow as the patrol recedes.
   const eye = new T.Sprite(glow)
@@ -871,7 +1005,7 @@ export function createCenturion(gold: boolean, low = false) {
   eye.onBeforeRender = (_, __, camera) => {
     const d = view.setFromMatrixPosition(eye.matrixWorld).distanceTo(camera.position)
     const scale = T.MathUtils.clamp((d - 3) * 0.22, 0.0, 2.6)
-    eye.scale.set(61 + 75 * scale, 22 + 57 * scale, 1)
+    eye.scale.set(49 + 44 * scale, 11 + 20 * scale, 1)
     eye.updateMatrixWorld(true)
   }
   const shieldShell = gold
@@ -908,23 +1042,25 @@ export function createCenturion(gold: boolean, low = false) {
       boot = proto.boot.clone(),
       foot = proto.foot.clone(),
       upper = proto.upper.clone(),
-      wrist = proto.wrist.clone()
-    wrist.scale.x = wrist.scale.z = 1.095
+      wrist = proto.wrist.clone(),
+      hand = proto.gloves[s > 0 ? 1 : 0].clone()
+    wrist.scale.x = wrist.scale.z = 0.89
+    upper.scale.x = upper.scale.z = 0.71
+    foot.scale.set(0.85, 1, 0.96)
     rig.add(thigh)
     thigh.add(boot)
     boot.add(foot)
-    foot.position.y = -400
+    foot.position.y = -size.shin
     const heel = new T.Object3D(),
       toe = new T.Object3D()
     heel.position.set(0, -148, -31)
     toe.position.set(0, -145, 157)
     foot.add(heel, toe)
-    body.add(upper, wrist)
-    thigh.position.x = s * 117
-    boot.position.set(0, -460, 0)
-    upper.position.set(s * 247, 478, 0)
-    const shade = low ? null : (contact ??= soleContact()).clone()
-    if (shade) root.add(shade)
+    body.add(upper, wrist, hand)
+    boot.position.set(0, -size.thigh, 0)
+    upper.position.set(s * (size.shoulder / 2 - 129 * upper.scale.x), 620, 0)
+    const shade = (contact ??= soleContact()).clone()
+    root.add(shade)
     return {
       s,
       thigh,
@@ -934,10 +1070,17 @@ export function createCenturion(gold: boolean, low = false) {
       toe,
       upper,
       wrist,
+      hand,
       shade,
-      grip: new V(50 * s, -75, s === 1 ? 148 : -158),
+      grip: new V(49 * s, -94, s === 1 ? 147 : -159),
+      planted: new V(),
+      locked: false,
     }
   })
+  // The moving sun projection alone leaves a gap below a body at rest.
+  const backShade = (contact ??= soleContact()).clone()
+  backShade.visible = false
+  root.add(backShade)
   const up = new V(0, 1, 0),
     normal = new V(),
     floorRotation = new T.Quaternion()
@@ -945,7 +1088,16 @@ export function createCenturion(gold: boolean, low = false) {
     target = new V(),
     axis = new V(),
     bend = new V()
-  let lastShot = -Infinity
+  const previous = new V(),
+    travel = new V(),
+    direction = new V(0, 0, 1)
+  const releaseQ = new T.Quaternion(),
+    localQ = new T.Quaternion(),
+    rotation = new T.Euler()
+  const rest = new V(),
+    shoulder = new V()
+  let lastShot = -Infinity,
+    lastFrame = -Infinity
   function animate(
     time: number,
     walk: number,
@@ -957,7 +1109,8 @@ export function createCenturion(gold: boolean, low = false) {
     terrain?: (x: number, z: number) => number,
     id = gold ? 1 : 0,
   ) {
-    const step = time * (gold ? 6.87 : 8.52) + 0.84 * id,
+    // Command has a slower cadence and leads with the opposite boot.
+    const step = time * (gold ? 6.87 : 8.52) + 0.84 * id + (gold ? PI : 0),
       fall = T.MathUtils.smoothstep(death, 0.11, 0.95),
       sag = Math.sin(death * PI)
     if (recoil > 0.01) lastShot = time
@@ -965,7 +1118,7 @@ export function createCenturion(gold: boolean, low = false) {
       T.MathUtils.smoothstep(charge, 0, 0.78),
       1 - T.MathUtils.smoothstep(time - lastShot, 0.08, 0.39),
     )
-    const weight = Math.sin(1.8 + 2.28 * id + 0.72 * time)
+    const weight = Math.sin(1.8 + 2.28 * id + 0.72 * time) * (1 - fall)
     // The lead guard takes a low wide stance when firing. Command stays
     // upright, with the carbine across the hip and a trailing rear leg.
     const stance = id % 5
@@ -973,141 +1126,298 @@ export function createCenturion(gold: boolean, low = false) {
     const flank = !gold && stance === 2
     const crouch = !gold && stance === 3
     const sentry = !gold && stance === 4
-    const turn = terrain ? (crouch ? 0.63 : sentry ? -0.39 : lead ? 0.39 : flank ? -0.43 : -0.28) : 0
+    const turn = crouch ? 0.48 : sentry ? -0.18 : lead ? 0.33 : flank ? -0.37 : -0.2
     const brace = gold
-      ? 0.016
+      ? 0.024 + 0.024 * aim
       : crouch
-        ? 0.245 + 0.032 * weight
+        ? 0.171 + 0.021 * weight
         : sentry
-          ? 0.025 + 0.058 * aim
+          ? 0.023 + 0.043 * aim
           : lead
-            ? 0.096 + 0.069 * aim + 0.025 * weight
+            ? 0.066 + 0.059 * aim + 0.012 * weight
             : flank
-              ? 0.124 + 0.034 * weight
-              : 0.048 + 0.058 * (1 + weight) + 0.085 * aim
+              ? 0.074 + 0.014 * weight
+              : 0.03 + 0.025 * (1 + weight) + 0.057 * aim
     const bounce = walk * Math.abs(Math.sin(step))
+    const plantedShift = crouch ? -65 : sentry ? 31 : lead ? 54 : flank ? 44 : weight * 39
     const shift =
-      -Math.cos(step) * 55 * walk +
-      (1 - walk * 0.74) * (crouch ? -87 : sentry ? 79 : lead ? 71 : flank ? -74 : weight * 61)
-    rig.position.y = (1 - fall) * (-0.082 * bounce - 0.25 * sag - brace) + 0.19 * fall
-    rig.rotation.set(-fall * 1.57, 0, 0.085 * hit + 0.23 * sag)
+      (1 - fall) *
+      (-Math.cos(step) * 40 * walk + (1 - walk * 0.74) * (plantedShift + (crouch ? -33 : 34) * aim))
+    const drop = 0.046 * bounce + 0.19 * sag + brace
+    const cos = Math.cos(root.rotation.y),
+      sin = Math.sin(root.rotation.y)
+    rig.position.y = (1 - fall) * -drop + 0.173 * fall
+    rig.rotation.set((-fall * PI) / 2, 0, 0)
     rig.position.z = 0.53 * fall
-    body.position.set(shift + weight * 15, 1080, crouch ? -62 : lead ? 54 : flank ? -33 : 0)
+    if (terrain && fall > 0) {
+      // The pivot is at the boot tread. Sample the landing plane across
+      // both the heel and upper back so the body settles on an incline.
+      const near = terrain(root.position.x + sin * 0.53, root.position.z + cos * 0.53)
+      const far = terrain(root.position.x - sin * 1.31, root.position.z - cos * 1.31)
+      rig.position.y += fall * (near - root.position.y)
+      rig.rotation.x -= fall * Math.atan2(near - far, 1.84)
+    }
+    const lean = (crouch ? -42 : lead ? 24 : flank ? 26 : 0) + 24 * aim
+    body.position.set(shift + weight * 8, size.body, lean * (1 - fall))
     body.rotation.set(
-      0.066 * walk - 0.16 * hit + 0.32 * sag + brace * 1.25,
-      0.14 * walk * Math.sin(step) + weight * 0.217 + turn * (1 - aim * 0.78),
-      0.063 * walk * Math.cos(step) - shift * 0.00112 - weight * 0.05 + (flank ? 0.067 : 0),
+      ((gold ? 0.112 : 0.065) * walk - 0.16 * hit + 0.32 * sag + brace + 0.098 * aim) * (1 - fall),
+      ((gold ? 0.23 : 0.154) * walk * Math.sin(step) + weight * 0.12 + turn * (1 - aim * 0.55)) * (1 - fall) +
+        0.32 * fall,
+      (0.085 * hit + 0.23 * sag + 0.065 * walk * Math.cos(step) - shift * 0.00048 - weight * 0.023) *
+        (1 - fall) -
+        0.15 * fall,
     )
     head.rotation.set(
-      -0.055 * walk + 0.07 * charge + 0.3 * death - brace,
-      -body.rotation.y + 0.054 * Math.sin(time * 1.7),
-      -0.13 * hit + turn * 0.134,
+      -(gold ? 0.079 : 0.05) * walk - 0.095 * aim + 0.14 * death - brace * 0.78,
+      -body.rotation.y + 0.039 * Math.sin(time * 1.7) + 0.85 * fall,
+      -0.13 * hit - body.rotation.z * 0.61,
     )
     const x = 70 * Math.sin(time * 3.8)
-    scanner.position.set(x, 3, 158 - 13 * (x / 86) ** 2)
+    scanner.position.set(x, -2, 158 - 13 * (x / 86) ** 2)
     scanner.rotation.y = x / 220
     eye.position.copy(scanner.position)
     eye.position.z += 4
     eye.visible = scanner.visible = death < 0.35
-    flash.visible = charge + recoil > 0.01
+    flash.visible = death === 0 && charge + recoil > 0.01
     flash.scale.setScalar(26 + 213 * charge + 451 * recoil)
     if (shieldShell) {
       shieldShell.visible = shield > 0 && death === 0
       shieldShell.material.uniforms.clock.value = time
       shieldShell.material.uniforms.intensity.value = 0.62 + 0.31 * shield + hit * 2.1
     }
-    const port = crouch ? 0.043 : sentry ? -0.827 : lead ? -0.49 : gold ? 0.14 : -0.13 - 0.25 * weight
+    const port = crouch
+      ? 0.043
+      : sentry
+        ? -0.47
+        : lead
+          ? -0.36
+          : gold
+            ? 0.285 + 0.16 * walk
+            : -0.13 - 0.21 * weight
+    // Tuck the stock farther across the chest on the march. Arms
+    // counter the shoulder swing, keeping the bayonet clear of the knee.
+    const carry = gold ? 0.14 + walk * (0.22 - 0.18 * Math.sin(step)) : sentry ? 0.28 : 0
     weapon.rotation.set(
-      port * (1 - aim) - 0.075 * recoil + 0.62 * death - brace,
-      (1.12 + 0.16 * weight + (gold ? 0.24 : sentry ? 0.25 : 0) - (crouch ? 1.36 : flank ? 0.28 : 0)) *
-        (1 - aim) +
+      port * (1 - aim) - 0.075 * recoil + 0.29 * death - brace - 0.098 * aim,
+      (1.05 + 0.12 * weight + carry - (crouch ? 0.69 : flank ? 0.23 : 0)) * (1 - aim) +
         0.045 -
         aim * body.rotation.y,
       0.145 * weight,
       'YXZ',
     )
     weapon.position.set(
-      -43 - 124 * aim,
-      190 +
-        150 * aim +
-        (1 - aim) * (weight * 63 + (crouch ? 139 : sentry ? 19 : flank ? -48 : 0)) +
+      -28 - 133 * aim,
+      282 +
+        236 * aim +
+        (1 - aim) * (weight * 28 + (crouch ? 119 : sentry ? 13 : flank ? -28 : 0)) +
         12 * Math.sin(time * 3.2) -
         102 * death,
-      370 - 109 * recoil,
+      362 - 80 * recoil + 31 * aim,
     )
     weapon.updateMatrix()
-    const cos = Math.cos(root.rotation.y),
-      sin = Math.sin(root.rotation.y)
-    for (const { s, thigh, boot, foot, upper, wrist, shade, grip } of sides) {
-      // Solve a two-link leg to the ankle. Keep the loaded sole level
-      // and lift the trailing toe through the recovery part of each stride.
-      // Extend double support when the actor slows down to fire.
-      const swing = T.MathUtils.smoothstep(Math.cos(step) * s, 0.56, 1) * walk
-      const reach =
-        s *
-        (walk * 335 * Math.sin(step) +
-          (1 - walk * 0.8) * (crouch ? -247 : sentry ? -173 : gold ? 147 : lead ? 224 : 104 + weight * 67))
-      const lateral =
-        s * ((crouch ? 168 : sentry ? 51 : lead ? 137 : flank ? 116 : 89) + weight * 33 - 32 * walk) - shift
-      thigh.position.x = s * 117 + shift
+    // Release at the start of the fall. Bring the rifle down beside the
+    // performer, parallel to the local ground plane, independent of hip roll.
+    const release = T.MathUtils.smoothstep(death, 0.19, 0.64)
+    if (release > 0) {
+      const floor = (x: number, z: number) =>
+        terrain
+          ? terrain(root.position.x + cos * x + sin * z, root.position.z + cos * z - sin * x) -
+            root.position.y
+          : 0
+      const x = -0.79,
+        z = -0.42
+      normal
+        .set(floor(x - 0.35, z) - floor(x + 0.35, z), 0.7, floor(x, z - 0.35) - floor(x, z + 0.35))
+        .normalize()
+      rest.set(x, floor(x, z) + 0.05, z)
+      // Invert body-to-root analytically in millimetres.
+      localQ.copy(rig.quaternion).invert()
+      rest.sub(rig.position).applyQuaternion(localQ).multiplyScalar(1000).sub(body.position)
+      localQ.premultiply(releaseQ.copy(body.quaternion).invert())
+      rest.applyQuaternion(releaseQ)
+      weapon.position.lerp(rest, release)
+      releaseQ.setFromUnitVectors(up, normal).premultiply(localQ)
+      localQ.setFromEuler(rotation.set(0, -0.28, PI / 2, 'YXZ'))
+      weapon.quaternion.slerp(releaseQ.multiply(localQ), release)
+    }
+    const continuous = time >= lastFrame && time - lastFrame < 0.25
+    travel.subVectors(root.position, previous).setY(0)
+    if (continuous && travel.lengthSq() > 1e-7)
+      direction.lerp(travel.normalize().applyAxisAngle(up, -root.rotation.y), 0.47).normalize()
+    previous.copy(root.position)
+    lastFrame = time
+    for (const leg of sides) {
+      const { s, thigh, boot, foot, upper, wrist, hand, shade, grip } = leg
+      // During double support, keep the tread stationary in world space
+      // even when the actor changes heading. Release it on the backswing.
+      const swing = T.MathUtils.smoothstep(Math.cos(step) * s, 0, 1) * walk
+      const stride = s * walk * 295 * Math.sin(step)
+      thigh.position.x = s * 100 + shift
       thigh.position.z = body.position.z
-      const xLocal = (thigh.position.x + lateral) * 0.001,
-        zLocal = (reach + thigh.position.z) * 0.001
-      const xWorld = root.position.x + cos * xLocal + sin * zLocal,
-        zWorld = root.position.z + cos * zLocal - sin * xLocal
-      const rise = terrain ? terrain(xWorld, zWorld) - root.position.y : 0
-      const height = 855 - 82 * bounce - 86 * swing - 210 * sag - (brace + rise) * 1000
-      // When the ground falls away by more than an extended leg can reach,
-      // lower the hip over that foot without stretching the greave.
-      const slack = Math.min(0, Math.sqrt(860 ** 2 - reach ** 2 - lateral ** 2) - height)
+      const spread = crouch ? 128 : sentry ? 49 : lead ? 94 : flank ? 86 : 64
+      const fore = crouch ? -184 : sentry ? -98 : gold ? 123 : lead ? 157 : flank ? 146 : 124
+      let xLocal = (s * Math.max(80, 93 + spread - walk * 20 + s * direction.x * stride * 0.48)) / 1000
+      let zLocal = ((s * fore + 37 * aim) * (1 - walk) + stride * direction.z + thigh.position.z) / 1000
+      // Relax both heels onto the ground as the hips settle. One knee
+      // remains flexed, the other leg extends and rolls outward.
+      xLocal = T.MathUtils.lerp(xLocal, s < 0 ? -0.23 : 0.305, fall)
+      zLocal = T.MathUtils.lerp(zLocal, -0.081, fall)
+      const load = swing < 0.001 && death === 0
+      if (leg.locked && load && continuous) {
+        const dx = leg.planted.x - root.position.x,
+          dz = leg.planted.z - root.position.z
+        const px = cos * dx - sin * dz,
+          pz = cos * dz + sin * dx
+        if (px * s > 0.075 && Math.abs(px) < 0.34 && Math.hypot(px - xLocal, pz - zLocal) < 0.18) {
+          xLocal = px
+          zLocal = pz
+        }
+      }
+      // Push from the ball of the trailing foot. Roll onto the toe
+      // and keep its contact point on the sampled triangle until the
+      // heel clears. Then the ankle travels over the supporting foot.
+      const toeAngle =
+        s * (0.13 + 0.66 * fall + (zLocal * 1000 < thigh.position.z ? 0.26 : 0.04) * aim * (1 - fall))
+      const press =
+        T.MathUtils.smoothstep(swing, 0, 0.38) * (1 - T.MathUtils.smoothstep(stride, -222, -61)) * (1 - fall)
+      const roll = 0.39 * press
+      const toeOffset = 213 * foot.scale.z * press
+      const pivotX = xLocal + (Math.sin(toeAngle) * toeOffset) / 1000
+      const pivotZ = zLocal + (Math.cos(toeAngle) * toeOffset) / 1000
+      const xWorld = root.position.x + cos * pivotX + sin * pivotZ,
+        zWorld = root.position.z + cos * pivotZ - sin * pivotX
+      leg.locked = load
+      leg.planted.set(xWorld, 0, zWorld)
+      const rise = terrain ? (terrain(xWorld, zWorld) - root.position.y) * (1 - fall) : 0
+      normal.copy(up)
+      if (terrain && fall < 1) {
+        normal.set(
+          terrain(xWorld - 0.15, zWorld) - terrain(xWorld + 0.15, zWorld),
+          0.3,
+          terrain(xWorld, zWorld - 0.15) - terrain(xWorld, zWorld + 0.15),
+        )
+        normal.normalize().applyAxisAngle(up, -root.rotation.y).lerp(up, fall).normalize()
+      }
+      // Offset from tread centre along the surface normal. A vertical
+      // offset would bury the downhill edge and lift the heel on slopes.
+      floorRotation.setFromUnitVectors(up, normal)
+      const lift = swing * (1 - press)
+      const pitch = roll + 0.12 * lift * (1 - fall)
+      target
+        .set(
+          0,
+          size.ankle * Math.cos(pitch) + toeOffset * Math.sin(pitch),
+          size.ankle * Math.sin(pitch) - toeOffset * Math.cos(pitch),
+        )
+        .applyAxisAngle(up, toeAngle)
+        .applyQuaternion(floorRotation)
+      const dx = pivotX * 1000 + target.x - thigh.position.x
+      const dz = pivotZ * 1000 + target.z - thigh.position.z
+      // Solve in the plane above the toe, so the back knee opens with
+      // the foot as the stance widens to take recoil.
+      const turnKnee = toeAngle * (1 - fall)
+      const lateral = dx * Math.cos(turnKnee) - dz * Math.sin(turnKnee)
+      const reach = dz * Math.cos(turnKnee) + dx * Math.sin(turnKnee)
+      const height = T.MathUtils.lerp(
+        size.hip - 82 * lift - (drop + rise) * 1000 - target.y + 2,
+        size.hip - size.ankle - (s < 0 ? 18 : 137),
+        fall,
+      )
+      const a = size.thigh,
+        b = size.shin
+      const slack = Math.min(0, Math.sqrt(Math.max(0, (a + b) ** 2 - reach ** 2 - lateral ** 2)) - height)
       const vertical = height + slack
-
-      const d = T.MathUtils.clamp(Math.hypot(vertical, reach, lateral), 200, 860)
-      const hipBend = Math.acos((d * d + 460 * 460 - 400 * 400) / (2 * 460 * d))
-      const kneeBend = Math.acos((d * d - 460 * 460 - 400 * 400) / (2 * 460 * 400))
-      thigh.position.y = 1000 + slack
+      const d = T.MathUtils.clamp(Math.hypot(vertical, reach, lateral), 200, a + b)
+      const hipBend = Math.acos(T.MathUtils.clamp((d * d + a * a - b * b) / (2 * a * d), -1, 1))
+      const kneeBend = Math.acos(T.MathUtils.clamp((d * d - a * a - b * b) / (2 * a * b), -1, 1))
+      thigh.position.y = size.hip + slack
       thigh.rotation.set(
         -Math.atan2(reach, Math.hypot(vertical, lateral)) - hipBend,
         0,
         Math.atan2(lateral, vertical),
         'ZXY',
       )
+      thigh.quaternion.premultiply(localQ.setFromAxisAngle(up, turnKnee))
       boot.rotation.x = kneeBend
       foot.quaternion.copy(thigh.quaternion).multiply(boot.quaternion).invert()
-      if (terrain) {
-        normal.set(
-          terrain(xWorld - 0.15, zWorld) - terrain(xWorld + 0.15, zWorld),
-          0.3,
-          terrain(xWorld, zWorld - 0.15) - terrain(xWorld, zWorld + 0.15),
-        )
-        normal.normalize().applyAxisAngle(up, -root.rotation.y)
-        foot.quaternion.multiply(floorRotation.setFromUnitVectors(up, normal))
-        if (shade) shade.quaternion.copy(floorRotation)
-      }
-      foot.rotateY(s * 0.124)
-      foot.rotateX(0.2 * swing - 0.43 * fall)
-      if (shade) {
-        if (!terrain) shade.quaternion.identity()
-        shade.position.set(xLocal, 0.014 + rise, zLocal)
-        shade.translateZ(0.06)
-        shade.rotateY(s * 0.124)
-        shade.scale.setScalar((1 - swing * 0.28) * (1 - fall))
-        shade.visible = death < 0.7
-      }
+      foot.quaternion.multiply(floorRotation)
+      foot.rotateY(toeAngle)
+      foot.rotateX(pitch - 0.17 * fall)
+      shade.quaternion.copy(floorRotation)
+      shade.position.set(pivotX, 0.008 + rise, pivotZ)
+      shade.rotateY(toeAngle)
+      shade.translateZ(0.06 - 0.125 * press)
+      shade.scale.setScalar((1 - swing * 0.28) * (1 - fall))
+      shade.visible = death < 0.7
       // Elbow on the circle of possible bends for this grip location.
       target.copy(grip).applyMatrix4(weapon.matrix)
+      hand.quaternion.setFromRotationMatrix(weapon.matrix)
+      if (release > 0) {
+        shoulder.set(s * (s < 0 ? 479 : 402), s < 0 ? -8 : 93, s < 0 ? -209 : 39)
+        target.lerp(shoulder, release)
+        releaseQ.setFromEuler(rotation.set(-0.28, s * 0.81, -0.4 * s))
+        hand.quaternion.slerp(releaseQ, release)
+      }
+      hand.position.copy(target)
       axis.subVectors(target, upper.position)
-      const r = axis.length() / 2
+      const length = Math.max(1, axis.length())
+      const r = (length ** 2 + 378 ** 2 - 338 ** 2) / (2 * length)
       axis.normalize()
-      bend.set(s * 0.4, -1, -0.34)
-      bend.addScaledVector(axis, -bend.dot(axis)).setLength(Math.sqrt(Math.max(0, 315 ** 2 - r * r)))
+      bend.set(s * (0.53 + release), -1 + release, -0.31 * (1 - release))
+      bend.addScaledVector(axis, -bend.dot(axis)).setLength(Math.sqrt(Math.max(0, 378 ** 2 - r * r)))
       wrist.position.copy(upper.position).addScaledVector(axis, r).add(bend)
       upper.quaternion.setFromUnitVectors(down, bend.subVectors(wrist.position, upper.position).normalize())
       wrist.quaternion.setFromUnitVectors(down, bend.subVectors(target, wrist.position).normalize())
-      upper.scale.y = upper.position.distanceTo(wrist.position) / 315
+      upper.scale.y = upper.position.distanceTo(wrist.position) / 300
       wrist.scale.y = wrist.position.distanceTo(target) / 303
+    }
+    backShade.visible = false
+    if (fall > 0.78 && terrain) {
+      // The prone solver aligns the spine with the slope. Each heel still
+      // needs its own contact on the triangle under that side of the body.
+      root.updateMatrixWorld(true)
+      const settle = T.MathUtils.smoothstep(fall, 0.78, 1)
+      const x = root.position.x - 0.7 * sin
+      const z = root.position.z - 0.7 * cos
+      normal
+        .set(terrain(x - 0.25, z) - terrain(x + 0.25, z), 0.5, terrain(x, z - 0.25) - terrain(x, z + 0.25))
+        .normalize()
+        .applyAxisAngle(up, -root.rotation.y)
+      backShade.quaternion.setFromUnitVectors(up, normal)
+      backShade.position.set(0, terrain(x, z) - root.position.y + 0.017, -0.7)
+      backShade.scale.set(2.4 * settle, 1, 3.1 * settle)
+      backShade.visible = true
+      const rim = (x: number) => Math.sign(x) * Math.abs(x) ** 0.62
+      for (const { foot, thigh, shade } of sides) {
+        let gap = Infinity
+        for (let j = 0; j <= 10; j++) {
+          const a = PI * (0.5 + j / 10)
+          target.set(87 * rim(Math.sin(a)), -141, 60 + 162 * rim(Math.cos(a))).applyMatrix4(foot.matrixWorld)
+          const separation = target.y - terrain(target.x, target.z)
+          if (separation < gap) {
+            gap = separation
+            rest.copy(target)
+          }
+        }
+        // In the collapsed rig +Z points up the local slope normal.
+        thigh.position.z -= (1000 * settle * (gap + 0.003)) / Math.max(0.65, -Math.sin(rig.rotation.x))
+        shade.visible = true
+        shade.position.copy(rest).sub(root.position).applyAxisAngle(up, -root.rotation.y)
+        shade.position.y += 0.009 - gap
+        normal
+          .set(
+            terrain(rest.x - 0.15, rest.z) - terrain(rest.x + 0.15, rest.z),
+            0.3,
+            terrain(rest.x, rest.z - 0.15) - terrain(rest.x, rest.z + 0.15),
+          )
+          .normalize()
+          .applyAxisAngle(up, -root.rotation.y)
+        shade.quaternion.setFromUnitVectors(up, normal)
+        shade.scale.set(1.26 * settle, 1, 1.06 * settle)
+      }
     }
   }
   animate(0, 0, 0, 0, 0, 0, 0)
+  lastFrame = -Infinity
   return { root, muzzle, animate, body, head, weapon, sides }
 }

@@ -165,11 +165,9 @@ function air(scene: T.Scene, game: Battle) {
     flare.scale.setScalar(0.22 + 0.72 * Math.max(0, Math.sin((Math.PI * (impact - 0.84)) / 0.16)))
   }
 }
-function tower(scene: T.Scene, pos: T.Vector3, beacon: boolean, relay: boolean) {
+function tower(beacon: boolean, relay: boolean) {
   const root = new T.Group(),
     color = beacon ? ice : red
-  root.position.copy(pos)
-  scene.add(root)
   // The ribbed base houses a recessed luminous tube. Tie the encircling
   // fins and four corner uprights back to the ground with armored conduits.
   const batch = new Map<T.Material, T.BufferGeometry[]>()
@@ -181,7 +179,10 @@ function tower(scene: T.Scene, pos: T.Vector3, beacon: boolean, relay: boolean) 
     add(mat, new T.CylinderGeometry(top, base, h, 24).translate(0, y, 0))
   }
   function strut(mat: T.Material, a: number, r: number, y: number, w: number, h: number, d: number) {
-    add(mat, frame.clone().scale(w, h, d).translate(0, y, r).rotateY(a))
+    // A bevel smaller than the firing reticle on a thin bracket was
+    // costing 108 triangles per bracket, including on distant objectives.
+    const profile = Math.min(w, h, d) < 0.15 ? prism : frame
+    add(mat, profile.clone().scale(w, h, d).translate(0, y, r).rotateY(a))
   }
   ring(dark, -0.29, 0.82, 0.94, 1.1)
   ring(metal, 0.21, 0.82, 0.93, 0.12)
@@ -213,6 +214,25 @@ function tower(scene: T.Scene, pos: T.Vector3, beacon: boolean, relay: boolean) 
     ])
     add(dark, new T.TubeGeometry(lead, 13, 0.034, 6, false).rotateY(a))
     if (beacon) {
+      // Double ascent chevron, repeated around the barrel so that the
+      // physical beacon remains identifiable as the player circles it.
+      const facing = a - Math.PI * 0.25
+      const badge = (g: T.BufferGeometry, r: number) => g.translate(0, 1.72, r).rotateY(facing)
+      add(metal, badge(new T.CylinderGeometry(0.365, 0.365, 0.14, 8).rotateX(Math.PI / 2), 0.423))
+      add(dark, badge(new T.CylinderGeometry(0.322, 0.322, 0.045, 8).rotateX(Math.PI / 2), 0.506))
+      for (const dy of [-0.084, 0.084])
+        for (const side of [-1, 1])
+          add(
+            white,
+            badge(
+              frame
+                .clone()
+                .scale(0.255, 0.075, 0.026)
+                .rotateZ(-side * 0.59)
+                .translate(side * 0.096, dy, 0),
+              0.54,
+            ),
+          )
       strut(dark, a, 0.31, 3.04, 0.086, 0.66, 0.082)
       strut(metal, a, 0.31, 3.35, 0.104, 0.13, 0.1)
     }
@@ -230,7 +250,10 @@ function tower(scene: T.Scene, pos: T.Vector3, beacon: boolean, relay: boolean) 
     }
   if (beacon)
     for (let i = 0; i < 2; i++)
-      add(metal, new T.TorusGeometry(0.35, 0.018, 6, 32).rotateX(Math.PI / 2).translate(0, 3.11 + i * 0.15, 0))
+      add(
+        metal,
+        new T.TorusGeometry(0.35, 0.018, 6, 32).rotateX(Math.PI / 2).translate(0, 3.11 + i * 0.15, 0),
+      )
   if (!beacon && !relay) {
     // Desert scanner head with a skeletal parabolic receiver.
     ring(dark, 3.23, 0.06, 0.088, 0.44)
@@ -250,7 +273,10 @@ function tower(scene: T.Scene, pos: T.Vector3, beacon: boolean, relay: boolean) 
         ),
       )
     }
-    add(metal, dish(new T.CylinderGeometry(0.034, 0.054, 0.47, 10).rotateX(Math.PI / 2).translate(0, 0, 0.21)))
+    add(
+      metal,
+      dish(new T.CylinderGeometry(0.034, 0.054, 0.47, 10).rotateX(Math.PI / 2).translate(0, 0, 0.21)),
+    )
     add(dark, dish(new T.CylinderGeometry(0.08, 0.065, 0.11, 10).rotateX(Math.PI / 2).translate(0, 0, 0.47)))
   }
   for (const [mat, geos] of batch) {
@@ -310,7 +336,15 @@ export function spectacle(scene: T.Scene, game: Battle) {
   const reserves = new Map<Unit, ReturnType<typeof createCenturion>>()
   const shadows = new WeakMap<T.Group, ReturnType<typeof cast>>()
   const drops = new Map<T.Vector3, T.Group>()
-  const towers = game.nodes.map((n) => tower(scene, n.pos, game.defend, game.planet === 'carillon'))
+  // Each world uses a single objective type. Share geometry and shader
+  // resources but keep visibility and the grounding transform per node.
+  const towerModel = tower(game.defend, game.planet === 'carillon')
+  const towers = game.nodes.map((node, index) => {
+    const model = index ? towerModel.clone() : towerModel
+    model.position.copy(node.pos)
+    scene.add(model)
+    return model
+  })
   for (const tower of towers) {
     const shade = new T.Mesh(shadow, shadeMat)
     shade.scale.setScalar(2.55)
@@ -433,6 +467,7 @@ export function spectacle(scene: T.Scene, game: Battle) {
       )
       shadows.get(actor.root)!(distance)
       actor.muzzle.getWorldPosition(u.muzzle)
+      actor.head.getWorldPosition(u.helmet).sub(u.pos)
     }
     for (const [pos, obj] of drops)
       if (!game.loot.includes(pos)) {

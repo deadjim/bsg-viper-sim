@@ -4,7 +4,8 @@ import { chromium } from 'playwright'
 import { preview } from 'vite'
 import { Quaternion } from 'three'
 
-mkdirSync('verification', { recursive:true })
+const folder = process.env.VERIFY_DIR || 'verification'
+mkdirSync(folder, { recursive:true })
 assert(existsSync('dist/index.html'), 'Build the simulator before running verification.')
 const server = await preview({ preview: { host:'127.0.0.1', port:4173 } })
 let browser
@@ -40,7 +41,7 @@ try {
     await until(time => window.viper.time >= time, before.time+seconds)
   }
   const snap = async name => {
-    const path='verification/'+name+'.png'
+    const path=folder+'/'+name+'.png'
     await page.screenshot({path})
     console.log(path)
   }

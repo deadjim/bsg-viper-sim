@@ -8,7 +8,7 @@ import { createServer } from 'vite'
 const round = process.argv.slice(2).find(arg=>arg!=='--sortie')
 assert(/^[1-6]$/.test(round), 'Usage: node scripts/pass4-missions.mjs N')
 const sortie = process.argv.includes('--sortie')
-const dir = sortie ? 'verification/pass5a-round-' + round + '/model' : 'verification/pass4-round-' + round + '/playtest'
+const dir = sortie ? (process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/model' : 'verification/pass4-round-' + round + '/playtest'
 mkdirSync(dir, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 4297, hmr: false } })
 await server.listen()
@@ -43,6 +43,28 @@ try {
       }
       const cues = []
       const b = new Battle(planet, map, cue => cues.push(cue))
+      // Flood from the disembark point on the live collision layout.
+      // Leave room for the pilot at corners and approach nodes from outside.
+      const queue = [[0, 14]]
+      const visited = new Set(['0,14'])
+      const routes = b.nodes.map(() => false)
+      for (let i = 0; i < queue.length; i++) {
+        const [x,z] = queue[i]
+        for (const [index,{pos}] of b.nodes.entries()) {
+          if (Math.hypot(pos.x-x, pos.z-z) <= 1.8) routes[index] = true
+        }
+        for (const [u,v] of [[x-.5,z],[x+.5,z],[x,z-.5],[x,z+.5]]) {
+          const key = u + ',' + v
+          if (Math.abs(u)>23 || Math.abs(v)>22 || visited.has(key)) continue
+          visited.add(key)
+          if (b.blocked({x:u,y:map.height(u,v),z:v}, .44)) continue
+          if (b.nodes.some(({pos}) => Math.hypot(u-pos.x,v-pos.z)<1)) continue
+          queue.push([u,v])
+        }
+      }
+      const pad = [[1.2,12],[7.6,12],[1.2,17],[7.6,17],[4.4,7.9],[4.4,14]]
+      const clearance = pad.every(([x,z]) => Math.abs(map.height(x,z)-1)<.005 &&
+        !map.cover.some(c => Math.abs(x-c.x)<c.w/2 && Math.abs(z-c.z)<c.d/2))
       const waves = [], radio = new Set(), objectives = new Set()
       let commander = 0, broken = false, lowShield = 100, stuck = 0, detour = 0
       const dt = 1 / 60
@@ -105,14 +127,14 @@ try {
         if (wounded.shield === 100) { full = wounded.time; break }
       }
       const regen = started > 3.5 && started < 3.7 && full > 5 && sounds.includes('regen')
-      return { planet, success, loss, regen, volleys, waves, kills: b.kills, time: b.time, commander, broken, lowShield,
+      return { planet, success, loss, regen, volleys, routes, clearance, waves, kills: b.kills, time: b.time, commander, broken, lowShield,
         fired: b.fired, ended: b.ended, remaining: b.remaining, position: b.player.toArray(),
         objectives: [...objectives], radio: [...radio], cues: [...new Set(cues)],
         defeat: idle.ended, afterHit, started, full }
     }, planet)
     report.checks.push(result)
     console.log(result)
-    if (!result.success || !result.loss || !result.regen) process.exitCode = 1
+    if (!result.success || !result.loss || !result.regen || !result.clearance || !result.routes.every(Boolean)) process.exitCode = 1
   }
 } finally {
   await browser?.close()

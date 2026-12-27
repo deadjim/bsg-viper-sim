@@ -89,7 +89,7 @@ The fixed views, browser report and live playtest traces are in `verification/pa
 
 | Battlefront | Orders |
 | --- | --- |
-| Caprica | Defend the cyan beacon against three waves. Return to the beacon to restore integrity. Destroy the gold command unit and escort the last shuttle out. |
+| Caprica | Defend the double-chevron evac beacon against three waves. Return to the beacon to restore integrity. Destroy the gold command unit and escort the last shuttle out. |
 | Kobol | Shoot the three red scanners around the tomb and clear the patrol and command garrison. |
 | Carillon | Advance eight metres past the perimeter, destroy the three relays and clear the heavy guard before the three-minute timer expires. |
 
@@ -98,6 +98,26 @@ Move with WASD. Hold Shift to sprint and press Space to jump. Click the scene to
 On touch screens, drag the left stick to its rim to sprint. Swipe the scene to aim or slide your firing thumb while holding **Fire**. The other buttons jump, cycle weapons and throw charges. Rotate the phone at any time.
 
 The tracker shows hostile contacts in red, objectives as gold diamonds and recoverable equipment in mint. Walk over drops to replenish armor, shield and concussion charges and unlock the rifle. Switch weapons to let a hot barrel cool. Stay out of fire for 3.6 seconds to start shield recovery.
+
+## Reproduce Pass 5A.2 verification
+
+Use Node, Chrome or Chromium, Python 3 with Pillow, and DejaVu Sans Bold. Set `CHROME_PATH` for a custom browser. Choose a round from 1 through 4. Reusing a number replaces that round’s evidence. The fixed views also update `screenshots/pass5a2/`.
+
+```sh
+round=1
+out="verification/pass5a2-round-$round"
+npm run build
+npm test
+npm run pass5a2:plates -- "$round"
+npm run pass5a2:missions -- "$round"
+VERIFY_DIR="$out/regression" npm run verify
+npm run pass5a2:eyes -- "$round" desktop landscape portrait
+npm run pass5a2:eyes -- "$round" mission
+```
+
+The live production runs cover manual Caprica landing at 1280×800, assisted Kobol landing at 844×390 via `/`, and manual Carillon landing at 390×844 via `mobile.html`. They use trusted browser inputs and capture timing in the round’s `eyes/` folder. The supplemental `mission` run uses enemy telemetry for mouse aiming during a full Caprica quick drop. The optional `npm run pass5a2:webkit -- "$round"` requires Playwright WebKit. The separate missions script uses ideal targeting to check objective completion, defeat, regeneration, landing clearance and routes in the source model.
+
+The plate runner archives the full and adaptive views, combat poses, landmark projections and browser errors under `$out`. The comparison sheet aligns crown and tread at 880 pixels using uniform scaling. Amber rules show the local Propstore photograph’s measurements and cyan ticks show the posed models. Width brackets mark the outer shoulder shells. Reference photos stay outside the playable build. See [measurements and reviews](PROGRESS_PASS5A2.md).
 
 ## Reproduce Pass 5A verification
 

@@ -73,93 +73,164 @@ export function lode(
   return g
 }
 
-// A continuous basalt wall with columns eroded at their joints. Climb up the
-// exposed face, roll across the broken rim, then close the rear for flyovers.
-export function escarpment(field: Float32Array) {
-  const sample = (u: number, v: number) => field[(Math.floor(u) & 511) + 512 * (Math.floor(v) & 511)]
-  const ridge = new T.PlaneGeometry(2, 2, 212, 42)
-  const p = ridge.attributes.position
+// Leave a straight route to the breach between the pump station and the
+// unloading pad. The deep pressure vessels shield the flanks of the ore yard.
+export const mineCover = [
+  [-4.7, -2.9, 4.1, 1.16, 1.58],
+  [5.93, 5.6, 3.9, 1.43, 1.66],
+  [-10.9, 7.1, 2.3, 1.86, 4.6],
+  [12.6, 9, 3.6, 1.27, 1.7],
+  [-18.5, 5.1, 2.3, 1.8, 4.3],
+  [18.4, 2.5, 3.1, 1.25, 1.6],
+  [-17.6, 16.2, 4.4, 1.54, 1.5],
+  [16.8, 18.6, 2.3, 1.76, 3.7],
+  [-11.9, -17.4, 4.3, 1.41, 2],
+  [13.9, -14.5, 2.4, 1.84, 4.1],
+  [-6.6, 16.8, 2.1, 1.36, 3.3],
+]
+
+// Follow a horseshoe around the mine. At each cooling joint, cut into
+// the cliff and round over both lips. Vary the dip of the successive
+// lava flows independently of the joints. The last rows roll over the
+// crest and return to ground on the far side, visible during approach.
+export function escarpment(field: Float32Array, far: boolean) {
+  const { abs, sin, cos, exp, min, max, tanh } = Math
+  const noise = (u: number, v: number) => field[(Math.floor(u) & 511) + 512 * (Math.floor(v) & 511)]
+  // Reserve enough rows to resolve the partly exposed far wall above the
+  // mine. Allocate fewer vertices to the outer limbs and buried return.
+  const ridge = new T.PlaneGeometry(2, 2, far ? 222 : 324, far ? 20 : 35)
+  const { position: p, uv } = ridge.attributes
   for (let i = 0; i < p.count; i++) {
-    const u = p.getX(i),
-      v = 1 + p.getY(i)
-    const x = 34 * u
-    const t = Math.min(1, v * 0.59)
-    const basalt = x + 0.51 * Math.sin(t * 3 + x * 0.27) + t * Math.sin(x * 0.21)
-    const strata = sample(basalt * 6.6, t * 41)
-    const chips = sample(x * 17, t * 149)
-    const crown = sample(x * 5.6, 117) * 10 + sample(x * 14.9, 198) * 5
-    const h = 11.8 + Math.abs(x) * 0.56 + 4.3 * Math.sin(x * 0.55) + 3.6 * Math.sin(x * 0.86) + crown
-    const crack = Math.abs(Math.sin(basalt * 1.9 + Math.sin(0.71 * basalt)))
-    const split = Math.exp(-crack * 5.1)
-    const shelf = Math.tanh(Math.sin(t * 31 + basalt * 0.22 + strata * 4.7) * 4)
-    const recess = Math.exp(-((x * x) / 101)) * Math.max(0, 1 - t * 1.7)
-    const z =
-      -31.7 +
-      2.23 * Math.sin(x * 0.29) +
-      1.52 * Math.sin(x * 0.81) +
-      2.18 * strata +
-      chips +
-      shelf * 1.08 -
-      3.13 * split -
-      3.66 * recess
-    const back = Math.max(0, (v - 1.69) / 0.31)
-    p.setXYZ(
-      i,
-      x + strata * 0.25,
-      (h - 3.7 * split) * t - 1.2 + chips * 0.81 + Math.sin(5 * t + x * 0.23) * 0.49 - back ** 3 * h,
-      z - back * 6.6,
-    )
+    // Concentrate columns above the portal rather than the valley mouth.
+    const side = p.getX(i)
+    const a = side * (1.62 + 0.74 * side * side)
+    const x = a * 34 + (far ? 37 : 0)
+    const row = (p.getY(i) + 1) * 0.5
+    const t = min(1, row * 1.175)
+    const back = max(0, (row - 0.851) * 6.72)
+    const drift = x + 1.61 * sin(0.23 * x + t * 1.81) + 0.34 * sin(7 * t + x * 0.92)
+    const fracture = abs(sin(0.91 * drift + 0.62 * sin(1.03 * drift)))
+    const joint = exp(-4.9 * fracture)
+    const chips = noise(9.1 * x, t * 243)
+    const grain = noise(29.3 * drift, t * 137)
+    // A diagonal fault emerges between two offset shelves behind the
+    // portal. Recess the fractured channel and drop one side of the rim.
+    const offset = x - (far ? 34.7 : -8.5)
+    const fault = offset + 3.1 * (t - 0.6) + 0.44 * sin(t * 13.4)
+    const width = far ? 1.33 : 1.63
+    const ravine = exp(-((fault / width) ** 2))
+    // Use a single crest height for each column so the undercut can
+    // bend in depth without folding triangles back down onto the wall.
+    const notch = exp(-(((offset + 1.56) / width) ** 2))
+    const rise = 1.18 * sin(x * 0.29) + 0.85 * sin(0.62 * x + cos(x * 0.53))
+    const peak = far
+      ? 24.5 + 4.4 * tanh(rise) + 2.5 * cos(x * 0.48) + 2.8 * tanh(0.9 * (offset + 1.56))
+      : 12 + 16 * (1 - exp(-(((x + 4) / 18) ** 2))) + 3.6 * tanh(rise) + 1.2 * cos(x * 0.86)
+    const h = max(7, peak + 5.4 * noise(x * 9, 64) - 1.7 * exp(-5 * abs(sin(x * 1.42))) - 5.4 * notch)
+    // Use a common elevation for the lower rows so each ledge runs
+    // across multiple columns. Compress the rows only at the broken crown.
+    const y = Math.min(t * 28 + (h - 28) * t ** 4, h * (0.38 + 0.62 * t)) + 0.36 * chips
+    const layer = (far ? 1.16 : 1.72) * y - 0.38 * x + rise + 1.3 * grain + 0.63 * sin(drift)
+    const lip = tanh(2.6 * sin(layer))
+    const ledge = tanh(3.4 * cos(layer * 0.38 + x * 0.31 + 0.67 * sin(0.94 * x)))
+    const shelf = tanh(1.42 * (y - 13.5 - rise - 2.3 * tanh(fault)))
+    const overhang = shelf * (0.89 + 1.52 * cos(0.51 * x + rise * 0.55))
+    const depth =
+      1.61 * sin(0.32 * x + t) +
+      1.21 * cos(0.72 * drift) +
+      1.22 * grain -
+      2.1 * joint +
+      (1.17 + 0.53 * cos(x * 0.75)) * lip +
+      1.17 * ledge +
+      1.46 * chips +
+      overhang -
+      6.8 * ravine -
+      t * t * 1.88
+    const dx = sin(a)
+    const dz = -cos(a)
+    const radius = ((far ? 61 : 32) - min(5.6, depth) + 14 * back) / (dx ** 8 + dz ** 8) ** 0.125
+    const level = (y - back ** 3 * h - 0.18 * lip) * T.MathUtils.smoothstep(2.36 - abs(a), 0, 0.23)
+    p.setXYZ(i, dx * radius, level - 1.8, dz * radius)
+    uv.setXY(i, x / 7.8, (y + 0.46 * rise + 0.23 * grain - x * 0.19) / 5.6)
   }
   ridge.computeVertexNormals()
-  return ridge.toNonIndexed()
+  return fractureNormals(ridge, far ? 0.17 : 0.24)
 }
 
-// Weathered runnels share vertices across each exposed seam. Cylindrical
-// texture coordinates wrap the surface without hard projection changes.
+// Preserve a little of each fracture plane without flat-shading every
+// triangle. Cavity lighting uses the same normals as the mineral highlights.
+function fractureNormals(g: T.BufferGeometry, weight: number) {
+  const cut = g.toNonIndexed()
+  const smooth = cut.attributes.normal
+  cut.deleteAttribute('normal')
+  cut.computeVertexNormals()
+  const normal = cut.attributes.normal
+  const v = new T.Vector3(),
+    n = new T.Vector3()
+  for (let i = 0; i < normal.count; i++) {
+    v.fromBufferAttribute(smooth, i).lerp(n.fromBufferAttribute(normal, i), weight).normalize()
+    normal.setXYZ(i, v.x, v.y, v.z)
+  }
+  return cut
+}
+
+// Cooling lobes with broad flat fractured ends, inset shelves and
+// cross-cutting fissures. Concentrate tessellation near the landing zone.
 export function outcrop(x: number, y: number, z: number, r: number, h: number, large: boolean) {
-  const sectors = large ? 21 : 11,
-    rows = large ? 19 : 9
-  const g = new T.CylinderGeometry(0.74 + 0.13 * Math.sin(x), 1, h, sectors, rows)
-  const p = g.attributes.position
+  const { sin, cos, abs, tanh, exp } = Math
+  const sectors = large ? 42 : r > 1 ? 18 : 9
+  const rows = large ? 29 : r > 1 ? 12 : 6
+  const g = new T.CylinderGeometry(1, 1, 1, sectors, rows)
+  const { position: p, uv } = g.attributes
   const seed = x * 4.73 + z * 1.66
   for (let i = 0; i < p.count; i++) {
     const u = p.getX(i),
-      v = p.getY(i) / h + 0.5,
+      t = p.getY(i) + 0.5,
       w = p.getZ(i)
     const a = Math.atan2(u, w)
-    const joint = a + 0.097 * Math.sin(v * 3.71 + seed) + 0.08 * Math.cos(a * 3 + seed)
-    const split = Math.exp(-7 * Math.abs(Math.sin(4 * joint + seed)))
-    const ledge = Math.tanh(3.4 * Math.sin(v * 23.9 + seed + 2.6 * Math.sin(a)))
-    const facet = 0.13 * Math.sin(a * 5 + seed) + 0.067 * Math.sin(joint * 11 + 3 * v)
-    const flake = 0.036 * Math.sin(17 * a + seed + v * 11) * Math.cos(a * 3 + v * 32 + seed)
-    const f = (1.16 + facet + 0.091 * ledge + flake - 0.296 * split) * (1 - 0.11 * v ** 7)
+    const fault = a * 4 + seed + 0.47 * sin(a * 3 + t * 2.6) + 0.25 * cos(8 * a - t)
+    const split = exp(-5 * abs(sin(fault)))
+    const fold = large ? 0.12 * sin(2 * a + 6.12 * t) + 0.04 * cos(5 * a + 3 * t) : 0
+    const level = t + fold + 0.121 * u * cos(seed) - 0.056 * w + 0.011 * sin(a * 2 + seed + 3 * t)
+    const flow = (large ? 12.26 : 29) * level + seed + 0.23 * sin(6 * a + 3.21 * t)
+    const lip = tanh((large ? 2.16 : 5.8) * sin(flow))
+    const chips = sin(11 * a + seed + 4 * t) * cos(13 * a + t * 21.3)
+    const spall = sin(5 * a + 0.71 * seed + t * 2.6)
+    const section = 1 / Math.max(0.8, (u ** 6 + w ** 6) ** (1 / 6))
+    const broken = Math.max(0, sin(a + seed + 0.4) + 0.17 * spall) * t ** 2
+    // The foreground joint widens where the two main flows meet.
+    const fissure = large ? 0.27 * exp(-9 * abs(sin(a * 2 + 1.34 * t + 0.52 * cos(5 * t)))) : 0
+    const radius =
+      (1 - 0.21 * t - 0.29 * broken) *
+      section *
+      (1 +
+        0.041 * spall +
+        0.053 * chips -
+        0.22 * split -
+        fissure +
+        (large ? 0.107 : 0.067) * lip +
+        0.083 * sin(a * 3 + seed))
+    const top = t + (0.105 * u * sin(seed) + 0.023 * spall - 0.03 * split) * t ** 2
+    const v = top + 0.012 * chips - (large ? 0.026 : 0.007) * lip - 0.21 * broken ** 2
     p.setXYZ(
       i,
-      x + r * (u * f + 0.62 * (v - 0.47) * Math.sin(seed)),
-      y +
-        h *
-          (v +
-            (0.115 * Math.sin(a * 3 + seed) + 0.16 * u * Math.cos(seed)) * v ** 3 +
-            0.018 * Math.sin(a * 5 + v * 6.1) +
-            flake * 0.36 -
-            0.082 * split * v),
-      z + r * (w * f + v * 0.21 * Math.cos(seed)),
+      x + r * (u * radius + 0.41 * (t - 0.49) * sin(seed)),
+      y + h * v,
+      z + r * (w * radius * 0.92 + t * 0.16 * cos(seed)),
     )
+    if (i < (sectors + 1) * (rows + 1))
+      uv.setXY(i, uv.getX(i) * Math.ceil(r * 1.8) + seed * 0.4, (h * level + 0.05 * w + seed) / 2.83)
   }
   g.computeVertexNormals()
-  const cut = g.toNonIndexed()
-  // Keep the original longitudinal UV split and the planar endcaps.
-  // Projecting the tilted crown radially would stretch its mineral seams.
-  const uv = cut.attributes.uv
-  for (let i = 0; i < uv.count; i++) {
-    const u = uv.getX(i),
-      v = uv.getY(i)
-    if (i < sectors * rows * 6) {
-      uv.setXY(i, u + seed * 0.061, (h * v + 0.073 * Math.sin(u * 6 * Math.PI + seed + v * 1.2) + y) / 3.6)
-    } else {
-      uv.setXY(i, u * r * 0.47, v * r * 0.47)
-    }
+  // The two sides of the UV cut lie at the same point in space.
+  const normal = g.attributes.normal
+  const average = new T.Vector3(),
+    other = new T.Vector3()
+  for (let row = 0; row <= rows; row++) {
+    const start = row * (sectors + 1),
+      end = start + sectors
+    average.fromBufferAttribute(normal, start).add(other.fromBufferAttribute(normal, end)).normalize()
+    for (const index of [start, end]) normal.setXYZ(index, average.x, average.y, average.z)
   }
-  cut.userData.wrap = true
-  return cut
+  return fractureNormals(g, large ? 0.34 : 0.41)
 }

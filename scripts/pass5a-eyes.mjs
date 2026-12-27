@@ -21,7 +21,7 @@ assert(
   /^[1-5]$/.test(round) && cases.every((k) => Object.hasOwn(plans, k)),
   'Usage: node scripts/pass5a-eyes.mjs N [desktop|landscape|portrait|mission|repeat|freeflight ...]',
 )
-const dir = 'verification/pass5a-round-' + round + '/eyes'
+const dir = (process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/eyes'
 mkdirSync(dir, { recursive: true })
 const server = await preview({ base: '/', preview: { host: '127.0.0.1', port: 4328 } })
 const base = server.resolvedUrls.local[0]

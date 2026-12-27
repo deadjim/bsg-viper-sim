@@ -1,3 +1,4 @@
+import { costume } from './costume'
 import { lz } from './landing'
 import { Box3, MathUtils, Ray, Vector3 as V } from 'three'
 import { fronts, weapons, type Planet } from './brief'
@@ -18,6 +19,8 @@ export class Unit {
   yaw = 0
   kick = new V()
   muzzle = new V()
+  // Animated visor centre relative to the moving root, in metres.
+  helmet = new V(0, costume.visor / 1000, 0)
   goal?: V
   rethink = 0
   constructor(
@@ -102,12 +105,12 @@ export class Battle {
         ? [
             [-10.6, -3.8],
             [12.8, -4.9],
-            [0, -15],
+            [3.55, -16.3],
           ]
         : [
-            [-8, -8],
+            [-12.7, -6.6],
             [10, -11],
-            [2, -18],
+            [-2.9, -17.7],
           ]
     for (const [x, z] of sites) this.nodes.push({ pos: new V(x, terrain.height(x, z), z), hp: 120 })
     this.spawn()
@@ -118,9 +121,7 @@ export class Battle {
       [1.3, 2.1, 5.6, -3.75],
       [6.4, 1.36, 2.35, 1.8],
     ])
-      this.walls.push(
-        new Box3().setFromCenterAndSize(lz.clone().add(new V(0, h / 2, z)), new V(w, h, d)),
-      )
+      this.walls.push(new Box3().setFromCenterAndSize(lz.clone().add(new V(0, h / 2, z)), new V(w, h, d)))
   }
   get won() {
     return this.ended === 'Mission complete'
@@ -169,14 +170,14 @@ export class Battle {
   spawn() {
     const openings = {
       caprica: [
-        [-3.1, 6.6], // pushing past the overturned landram
+        [-2.9, 9.05], // pushing past the overturned landram
         [0.26, 3],
-        [3.2, 2.85],
+        [4.25, -2.85],
         [-6.8, -6],
       ],
       kobol: [
         [5.3, -1.8], // second rank behind the cut stone
-        [-0.30, -1.4],
+        [-0.3, -1.4],
         [-3.14, 7.8],
         [-7.35, -8.2],
       ],
@@ -210,7 +211,8 @@ export class Battle {
       }
       const u = new Unit(p, this.counter++, this.wave === 3 && i === 0)
       if (this.planet === 'carillon' && this.wave === 3 && !u.gold) u.hp = 135
-      u.next = this.time + (this.planet === 'kobol' ? 1.27 : this.planet === 'carillon' ? 1.71 : 1.41) + i * 0.46
+      u.next =
+        this.time + (this.planet === 'kobol' ? 1.27 : this.planet === 'carillon' ? 1.71 : 1.41) + i * 0.46
       u.yaw = Math.atan2(this.player.x - p.x, this.player.z - p.z)
       this.units.push(u)
     }
@@ -227,7 +229,11 @@ export class Battle {
   blocked(p: V, r = 0.38) {
     return this.walls.some(
       (b) =>
-        p.x > b.min.x - r && p.x < b.max.x + r && p.z > b.min.z - r && p.z < b.max.z + r && p.y < b.max.y - 0.03,
+        p.x > b.min.x - r &&
+        p.x < b.max.x + r &&
+        p.z > b.min.z - r &&
+        p.z < b.max.z + r &&
+        p.y < b.max.y - 0.03,
     )
   }
   private floor(p: V) {
@@ -308,17 +314,21 @@ export class Battle {
     const test = (u: Unit | Node) => {
       if (u.hp <= 0) return
       const unit = u instanceof Unit
-      const center = u.pos.clone().add(up(unit ? 1.28 : 1.6))
+      const drop = unit ? costume.visor / 1000 - u.helmet.y : 0
+      const center = u.pos.clone().add(up(unit ? 1.16 - drop * 0.5 : 1.6))
       const along = center.clone().sub(ray.origin).dot(ray.direction)
       if (along <= 0 || along > limit + 0.15) return
       const projected = ray.at(along, new V())
       const horizontal = distance(center, projected)
-      const vertical = Math.max(0, Math.abs(center.y - projected.y) - (unit ? 0.56 : 0.98))
+      const vertical = Math.max(0, Math.abs(center.y - projected.y) - (unit ? 0.56 - drop * 0.5 : 0.98))
       const gap = Math.hypot(horizontal, vertical)
-      const alignment = (gap - (unit ? 0.43 : 0.64)) / along
+      const alignment = (gap - (unit ? 0.36 : 0.64)) / along
       if (alignment > (this.touch ? 0.083 : 0.052)) return
       const to = center.clone().sub(ray.origin)
-      if (this.wall(new Ray(ray.origin, to.clone().normalize()), to.length()) < to.length() - 0.3 && alignment > 0)
+      if (
+        this.wall(new Ray(ray.origin, to.clone().normalize()), to.length()) < to.length() - 0.3 &&
+        alignment > 0
+      )
         return
       const score = Math.max(0, alignment) * 160 + along * 0.02
       if (score < error) {
@@ -330,12 +340,15 @@ export class Battle {
     if (!this.defend) this.nodes.forEach(test)
     if (best) limit = best.pos.distanceTo(ray.origin)
     const point = ray.at(limit, new V())
-    const head =
-      best instanceof Unit &&
-      point.y > best.pos.y + 1.72 &&
-      point.y < best.pos.y + 2.1 &&
-      distance(point, best.pos) < 0.29
-    if (best) point.set(best.pos.x, best.pos.y + (head ? 1.86 : 1.35), best.pos.z)
+    let head = false
+    if (best instanceof Unit) {
+      const visor = best.pos.clone().add(best.helmet)
+      const offset = ray.closestPointToPoint(visor, new V()).sub(visor)
+      // Tight head bonus inside the ordinary touch/keyboard aim cone.
+      head = offset.y > -0.17 && offset.y < 0.23 && Math.hypot(offset.x, offset.z) < 0.19
+      if (head) point.copy(visor)
+      else point.copy(best.pos).add(up(best.helmet.y - 0.49))
+    } else if (best) point.copy(best.pos).add(up(1.35))
     return { best, point, head }
   }
   shoot() {
@@ -482,8 +495,8 @@ export class Battle {
       .addScaledVector(lateral, Math.sin(this.time * 1.2 + u.id * 3) * 0.85)
     if (this.planet === 'kobol' && u.id === 2 && this.time < 3) move.set(0.22, 0, 0.5)
     else if (this.planet === 'carillon' && u.id === 0 && this.time < 2) move.set(0.66, 0, 0.12)
-    else if (this.planet === 'carillon' && u.id === 1 && this.time >= .96 && this.time < 3.1)
-      move.set(1, 0, -.25)
+    else if (this.planet === 'carillon' && u.id === 1 && this.time >= 0.96 && this.time < 3.1)
+      move.set(1, 0, -0.25)
     else if (u.id === 1 && this.time < 2.4) move = toward.clone().multiplyScalar(0.62)
     else if (u.goal) move = u.goal.clone().sub(u.pos).setY(0)
     if (rushing) move = this.nodes[0].pos.clone().sub(u.pos).setY(0)
@@ -503,7 +516,9 @@ export class Battle {
         u.rethink = this.time + 1
         return
       }
-      const pos = u.muzzle.lengthSq() ? u.muzzle.clone() : u.pos.clone().add(up(1.36)).addScaledVector(toward, 1)
+      const pos = u.muzzle.lengthSq()
+        ? u.muzzle.clone()
+        : u.pos.clone().add(up(1.36)).addScaledVector(toward, 1)
       const vel = this.player.clone().add(up(1.2)).sub(pos)
       const miss = Math.sin(u.id * 7 + this.time * 5) * (u.gold ? 0.33 : 0.078 * d)
       vel.addScaledVector(new V(toward.z, 0, -toward.x), miss)

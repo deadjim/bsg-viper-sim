@@ -152,8 +152,8 @@ function generate(kind: Kind) {
       } else if (tile) {
         const joint = Math.min(x % 128, y % 128)
         const inset = clamp(2.5 - joint + pitting * 3)
-        if (((x >> 7) + (y >> 7)) % 2) value *= 0.56 + 0.19 * stain
-        value = value * 0.83 - 75 * inset
+        if (((x >> 7) + (y >> 7)) % 2) value *= 0.31 + 0.25 * stain
+        value = value * 0.92 - 81 * inset
         elevation = 160 + (elevation - 160) * 0.33 - inset * 123
         roughness = 65 + stain * 146 + grit * 95 + grain * 24 + inset * 130
       } else if (steel || rust) {
@@ -193,7 +193,7 @@ function generate(kind: Kind) {
         if (script) {
           const depth = script[k]
           const bevel = script[index(x - 2, y + 2)] - depth
-          value = value * (1 - 0.48 * depth) + 53 * bevel
+          value = value * (1 - 0.73 * depth) + 42 * bevel
           elevation -= 181 * depth
           roughness += depth * 32
         }
@@ -235,7 +235,7 @@ function generate(kind: Kind) {
 function chisel() {
   const cut = new Float32Array(N * N)
   for (let cell = 0; cell < 16; cell++) {
-    const symbol = cell % 11
+    const symbol = cell
     const mark = (left: number, bottom: number, w: number, h: number) => {
       const x0 = 128 * (cell % 4) + 64 + 217 * left
       const y0 = 128 * Math.floor(cell / 4) + 7 + 204 * bottom
@@ -246,13 +246,21 @@ function chisel() {
         for (let x = Math.floor(x0 + Math.min(0, dx)) - 8; x <= x0 + Math.max(0, dx) + 8; x++) {
           const t = clamp(((x - x0) * dx + (y - y0) * dy) / length2)
           const k = index(x, y)
-          const width = 6.1 + 2.5 * field[k] + 1.1 * field[index(11 * x, 11 * y)]
+          const width = 7.4 + 2.5 * field[k] + 1.1 * field[index(11 * x, 11 * y)]
           const d = Math.hypot(x - x0 - t * dx, y - y0 - t * dy)
           cut[k] = Math.max(cut[k], clamp((width - d) * 0.26))
         }
       }
     }
-    if (symbol === 7) {
+    if (symbol >= 11) {
+      // A finer, asymmetric hand for the long temple cartouches.
+      const x = (symbol - 13) * 0.054
+      mark(x, 0.46, -0.092, -0.22)
+      mark(x - 0.092, 0.24, symbol % 2 ? 0.24 : 0.08, -0.14)
+      mark(0.16, symbol % 2 ? 0.36 : 0.12, 0.02, 0.14)
+      if (symbol < 14) mark(-0.21, 0.14, 0.02, 0.11)
+      else mark(-0.17, 0.42, 0.11, -0.036)
+    } else if (symbol === 7) {
       mark(-0.18, 0.14, 0.36, 0.26)
       mark(-0.18, 0.4, 0.36, -0.26)
       mark(-0.18, 0.09, 0.33, 0)

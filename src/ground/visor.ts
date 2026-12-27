@@ -377,11 +377,12 @@ export function visor(
       const p = n.pos.clone()
       p.y += 3.65
       p.project(cam)
-      const bearing = mobile && width < height && Math.abs(p.x) > 0.8
-      if (p.z > 1 || (!bearing && Math.abs(p.x) > 0.92) || p.y > 0.77) continue
+      const bearing = (g.defend || (mobile && width < height)) && Math.abs(p.x) > 0.8
+      if (p.z > 1 || (!bearing && Math.abs(p.x) > 0.92) || (!g.defend && p.y > 0.77)) continue
       const x = ((bearing ? Math.sign(p.x) * 0.8 : p.x) * width) / 2
       const direction = bearing ? (p.x < 0 ? '← ' : '→ ') : ''
       let y = (-p.y * height) / 2
+      if (g.defend) y = Math.max(y - 4, (mobile ? 93 : 111) - height / 2)
       // Preserve the bearing to each beacon even when the radio occupies its label.
       const reserved = (mobile ? (width < height ? 215 : 116) : 0.04 * height + 217) - height / 2
       if (x < -width * 0.115 && y < reserved + 27 && !el('comms').hidden) {
@@ -389,18 +390,37 @@ export function visor(
         y = Math.max(y, reserved + 30)
       }
       ctx.fillStyle = ctx.strokeStyle = '#ffdc7a'
-      ctx.beginPath()
-      ctx.moveTo(x, y - 7)
-      ctx.lineTo(x - 7, y)
-      ctx.lineTo(x, y + 7)
-      ctx.lineTo(x + 7, y)
-      ctx.closePath()
-      ctx.stroke()
+      if (g.defend) {
+        ctx.fillStyle = '#091221ee'
+        ctx.beginPath()
+        ctx.arc(x, y, mobile ? 10 : 12, 0, 2 * PI)
+        ctx.fill()
+        ctx.stroke()
+        ctx.beginPath()
+        for (const shift of [-3, 2]) {
+          ctx.moveTo(x - 5, y + shift + 2)
+          ctx.lineTo(x, y + shift - 1)
+          ctx.lineTo(x + 5, y + shift + 2)
+        }
+        ctx.stroke()
+        ctx.fillStyle = '#ffdc7a'
+      } else {
+        ctx.beginPath()
+        ctx.moveTo(x, y - 7)
+        ctx.lineTo(x - 7, y)
+        ctx.lineTo(x, y + 7)
+        ctx.lineTo(x + 7, y)
+        ctx.closePath()
+        ctx.stroke()
+      }
       const caption = direction + (g.defend ? 'EVAC  ' : '') + Math.round(g.player.distanceTo(n.pos)) + ' m'
       ctx.strokeStyle = '#1c1019'
       ctx.lineWidth = 3
-      ctx.strokeText(caption, x, y - 13)
-      ctx.fillText(caption, x, y - 13)
+      const labelY = y - (g.defend ? 17 : 13)
+      const room = (width - ctx.measureText(caption).width) * 0.5 - 6
+      const labelX = g.defend ? Math.min(room, Math.max(-room, x)) : x
+      ctx.strokeText(caption, labelX, labelY)
+      ctx.fillText(caption, labelX, labelY)
       ctx.lineWidth = mobile ? 1.6 : 2
     }
     const target = g.target().best

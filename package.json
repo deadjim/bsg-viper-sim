@@ -14,7 +14,11 @@
     "pass5a:plates": "node scripts/pass5a-plates.mjs",
     "pass5a:missions": "node scripts/pass4-missions.mjs --sortie",
     "pass5a:eyes": "node scripts/pass5a-eyes.mjs",
-    "pass5a:webkit": "node scripts/pass5a-webkit.mjs"
+    "pass5a:webkit": "node scripts/pass5a-webkit.mjs",
+    "pass5a2:eyes": "PASS5A2=1 node scripts/pass5a-eyes.mjs",
+    "pass5a2:webkit": "PASS5A2=1 node scripts/pass5a-webkit.mjs",
+    "pass5a2:missions": "PASS5A2=1 node scripts/pass4-missions.mjs --sortie",
+    "pass5a2:plates": "node scripts/pass5a2-plates.mjs"
   },
   "license": "ISC",
   "type": "module",

@@ -1,3 +1,4 @@
+import { cast, contactHeight } from './cast'
 import { Negative } from './negative'
 import * as T from 'three'
 import { parkedViper } from './parking'
@@ -183,14 +184,14 @@ export function play(
     hinge.rotation.x = smoothstep(exit, 0, 0.52) * 1.02
     const view = landingView(cam, game, phase, age, time, land, exit)
     if (fog) fog.density = density * (1 - 0.79 * smoothstep(cam.position.y, 12, 67))
-    arena.update(time + 6)
-    detail(low)
-    animate(time, dt, 0, cam, low)
     cam.updateProjectionMatrix()
     // Peak cloud opacity completely obscures the terrain. Use one early
     // pass for shader setup, then save those draws until cloud break.
     const masked = view.cloud >= 1 && frames !== 3
     if (!masked) {
+      arena.update(time + 6)
+      detail(low)
+      animate(time, dt, 0, cam, low)
       negative.begin(low)
       if (view.cloud >= 1) {
         render.setScissor(0, 0, 8, 8)
@@ -237,11 +238,15 @@ export function play(
     }
     frames++
   }
+  let samples = 0
   function frame(elapsed: number) {
     if (foot?.state.paused) return
     if (frames > 1 && !(phase === 'entry' && age < 1.85) && phase !== 'liftoff') {
       total += elapsed
-      if (elapsed > 0.14 || frames % 16 === 0) {
+      // A costly frame starts a new measurement window. Growing the
+      // buffer after a partial window caused repeated canvas allocations.
+      samples++
+      if (elapsed > 0.14 || samples >= 16) {
         const next = clamp(
           scale * (elapsed > 0.14 ? 0.58 : total > 0.4 ? 0.84 : total < 0.29 ? 1.06 : 1),
           mobile ? 0.62 : 0.46,
@@ -249,6 +254,7 @@ export function play(
         )
         if (next !== scale) render.setSize(Math.round(innerWidth * next), Math.round(viewport * next), false)
         scale = next
+        samples = 0
         total = 0
       }
     }
@@ -263,24 +269,88 @@ export function play(
   }
 
   function plate(mode: string) {
-    if (mode === 'studio') {
+    const low = mode.endsWith('-low')
+    if (low) {
+      scale = 0.67
+      render.setSize(Math.round(innerWidth * scale), Math.round(viewport * scale), false)
+      scene.traverse((o) => {
+        if (o instanceof T.DirectionalLight && o.castShadow) o.shadow.mapSize.set(768, 768)
+      })
+    }
+    const lineup = mode.startsWith('poses')
+    if (mode.startsWith('studio') || lineup) {
       hud.hidden = true
       ship.visible = false
-      cam.fov = 26
-      cam.position.set(0, lz.y + 1.14, 19)
-      cam.lookAt(0, lz.y + 1.04, 14)
-      for (const side of [-1, 1]) {
-        const actor = createCenturion(side > 0)
-        actor.root.position.set(side * 0.63, arena.height(side * 0.63, 14), 14)
-        actor.root.rotation.y = side > 0 ? -0.42 : 0.065
-        actor.animate(side > 0 ? 1.1 : 0.62, side > 0 ? 0 : 0.54, side > 0 ? 0 : 0.23, 0, 0, 0, 0)
-        actor.root.traverse((o) => {
-          if (o instanceof T.Mesh) o.castShadow = true
-        })
-        scene.add(actor.root)
-      }
+      detail(low)
+      const floor = contactHeight(game)
+      const z = lineup ? 7 : 14
+      const y = floor(0, z)
+      cam.fov = lineup ? 32 : 19
+      cam.position.set(0, y + (lineup ? 1.83 : 1.37), z + (lineup ? 6.2 : 7.25))
+      cam.lookAt(0, y + (lineup ? 0.9 : 1.04), z)
       cam.updateProjectionMatrix()
-      negative.begin(false)
+      cam.updateMatrixWorld()
+      const marks = []
+      for (const [i, x] of (lineup ? [-2, -0.73, 0.53, 1.8] : [-0.64, 0.64]).entries()) {
+        const actor = createCenturion(i % 2 === 1, low)
+        actor.root.position.set(x, floor(x, z), z)
+        actor.root.rotation.y = lineup ? [0.43, -0.54, 0.51, -0.46][i] : i ? -0.4 : 0.105
+        actor.animate(
+          i ? 1.1 : 0.62,
+          lineup && i === 1 ? 1 : 0,
+          i === 2 ? 0.83 : 0,
+          0,
+          0,
+          i === 3 ? 1 : 0,
+          0,
+          floor,
+          i === 0 ? 4 : i,
+        )
+        scene.add(actor.root)
+        cast(scene, game, actor)(7)
+        if (!lineup) {
+          // Project the actual posed vertices. Never stretch the body or
+          // align intermediate landmarks independently for comparison.
+          const v = new T.Vector3()
+          function pixel(obj: T.Object3D, x = 0, y = 0, z = 0) {
+            return ((1 - v.set(x, y, z).applyMatrix4(obj.matrixWorld).project(cam).y) * viewport) / 2
+          }
+          function edge(mesh: T.Mesh, top: boolean) {
+            const p = mesh.geometry.attributes.position
+            let result = top ? Infinity : -Infinity
+            for (let k = 0; k < p.count; k++) {
+              const py = pixel(mesh, p.getX(k), p.getY(k), p.getZ(k))
+              result = top ? Math.min(result, py) : Math.max(result, py)
+            }
+            return result
+          }
+          let left = Infinity,
+            right = -Infinity,
+            shoulder = Infinity
+          for (const { upper } of actor.sides) {
+            const p = upper.geometry.attributes.position
+            for (let j = 0; j < p.count; j++) {
+              if (p.getY(j) < -88) continue
+              shoulder = Math.min(shoulder, pixel(upper, p.getX(j), p.getY(j), p.getZ(j)))
+              const px = ((1 + v.x) * innerWidth) / 2
+              left = Math.min(left, px)
+              right = Math.max(right, px)
+            }
+          }
+          marks.push({
+            left,
+            right,
+            shoulder,
+            crown: edge(actor.head, true),
+            chin: pixel(actor.head, 0, -164, 183),
+            belt: pixel(actor.body, 0, 80, 182),
+            knees: actor.sides.reduce((sum, leg) => sum + pixel(leg.boot, 0, 0, 85) / 2, 0),
+            soles: Math.max(...actor.sides.map((leg) => edge(leg.foot, false))),
+          })
+        }
+      }
+      document.body.dataset.marks = JSON.stringify(marks)
+      negative.begin(low)
       render.render(scene, cam)
       negative.expose(time, film)
     } else {

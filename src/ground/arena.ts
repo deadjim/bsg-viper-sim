@@ -1,4 +1,7 @@
-import { splitBlock, lode, escarpment, outcrop } from './erosion'
+import { pyramid } from './casing'
+import { terrainHeight, lee } from './terrain'
+import { lampArc, lampPower, lampRadius, plazaBarrier, wetPlaza, plazaCover } from './caprica'
+import { splitBlock, lode, escarpment, outcrop, mineCover } from './erosion'
 import { turbulence, patina } from './weathering'
 import * as T from 'three'
 import { Yard, rng, halo, metal as shipMetal, glow, amber } from '../models'
@@ -46,21 +49,21 @@ function sky(scene: T.Scene, p: Planet, field: Float32Array) {
       ${
         p === 'caprica'
           ? `
-      vec3 c=mix(vec3(.255,.314,.41),vec3(.021,.043,.089),smoothstep(.0,.57,h));
-      c*=.88+(.5-n)*1.2+light*.41;
+      vec3 c=mix(vec3(.212,.266,.38),vec3(.015,.012,.044),smoothstep(.0,.41,h));
+      c*=.88+(.5-n)*1.48+light*.51;
       c+=vec3(.48,.29,.14)*pow(fog,2.)*smoothstep(.50,.82,n);
       c=mix(c,vec3(.174,.224,.307),fog*.72);`
           : p === 'kobol'
             ? `
-      vec3 c=mix(vec3(.91,.83,.73),vec3(.29,.435,.55),smoothstep(.00,.58,h));
+      vec3 c=mix(vec3(.98,.81,.59),vec3(.225,.419,.64),smoothstep(.00,.44,h));
       c=mix(c,vec3(.99,.91,.82),smoothstep(.47,.8,n)*.57);
       c+=vec3(1.,.86,.66)*(.056/(.018+sun)+(1.-smoothstep(.016,.02,sun)));
       c=mix(c,vec3(.86,.78,.66),fog*.53);`
             : `
-      vec3 c=mix(vec3(.68,.30,.16),vec3(.092,.112,.17),smoothstep(.0,.53,h));
-      c=mix(c,vec3(.12,.115,.135),smoothstep(.34,.73,n)*.94);
+      vec3 c=mix(vec3(.97,.117,.042),vec3(.087,.051,.12),smoothstep(.0,.53,h));
+      c=mix(c,vec3(.12,.115,.135),smoothstep(.34,.73,n)*.71);
       c+=vec3(.33,.24,.17)*(.4-n+light*.8)*fog;
-      c+=vec3(.28,.11,.06)*exp(-distance(d,normalize(vec3(-.21,.2,-1.)))*3.2);
+      c+=vec3(.47,.058,.024)*exp(-distance(d,normalize(vec3(-.21,.2,-1.)))*3.2);
       c=mix(c,vec3(.43,.31,.28),fog*.52);`
       }
       // Under the visible horizon, converge to the same haze as the far
@@ -71,7 +74,8 @@ function sky(scene: T.Scene, p: Planet, field: Float32Array) {
   })
   const skydome = new T.Mesh(new T.SphereGeometry(1, 32, 16), material)
   skydome.frustumCulled = false
-  skydome.renderOrder = -10
+  // Opaque depth rejects covered sky pixels before the cloud samples.
+  skydome.renderOrder = 10
   scene.add(skydome)
   return material.uniforms.t
 }
@@ -99,8 +103,8 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     field = turbulence(rand),
     clock = sky(scene, planet, field)
   scene.environmentIntensity = desert ? 0.56 : 0.84
-  const fog = cap ? 0x374357 : desert ? 0xd6b999 : 0x60575c
-  scene.fog = new T.FogExp2(fog, cap ? 0.016 : desert ? 0.0081 : 0.012)
+  const fog = cap ? 0x30384e : desert ? 0xd6b999 : 0x60575c
+  scene.fog = new T.FogExp2(fog, cap ? 0.016 : desert ? 0.0064 : 0.012)
   const sun = new T.DirectionalLight(
     mine ? 0xffb077 : cap ? 0xbacfff : 0xffead1,
     mine ? 3.55 : cap ? 1.83 : 5.87,
@@ -125,44 +129,9 @@ export function makeArena(scene: T.Scene, planet: Planet) {
   const material = (kind: Parameters<typeof patina>[0], roughness = 1, metalness = 0) =>
     new T.MeshStandardMaterial({ ...patina(kind), vertexColors: true, roughness, metalness })
   const stone = material(mine ? 'basalt' : desert ? 'sandstone' : 'limestone')
+  if (desert) stone.userData.sunBaked = true
   const land = material(mine ? 'basalt' : desert ? 'sand' : 'tile', 1, cap ? 0.23 : 0)
-  // Project the wet-plaza reflections in the ground shader. The ray from
-  // the viewer through each tile meets the arc of practical lamps. This
-  // keeps the streaks attached at grazing angles, with no decal geometry.
-  if (cap)
-    land.onBeforeCompile = (shader) => {
-      shader.fragmentShader = shader.fragmentShader.replace(
-        '#include <roughnessmap_fragment>',
-        `
-      #include <roughnessmap_fragment>
-      roughnessFactor = .114+.865*roughnessFactor;
-      vec2 pavement = vMapUv*5.;
-      vec2 ray = pavement-cameraPosition.xz;
-      float eyeDistance = max(.001,length(ray));
-      ray /= eyeDistance;
-      float radial = dot(pavement,ray);
-      float gap = 27.*27.-dot(pavement,pavement);
-      float reach = sqrt(max(.0,radial*radial+gap))-radial;
-      if(reach>.0 && reach<46. && gap>0.){
-        vec2 source = pavement+ray*reach;
-        // Lamps sit on alternating poles spaced 0.226 radians apart.
-        float phase = (atan(source.x,-source.y)/.113+21.)*.5;
-        float cluster = floor(phase+.5);
-        float graze = eyeDistance / max(.1, cameraPosition.y-1.4);
-        float smear = smoothstep(1.5,4.9,graze)*(1.-smoothstep(38.,46.,reach));
-        float fissure = texture2D(roughnessMap,vMapUv).r-.63;
-        float scar = texture2D(roughnessMap, vMapUv*vec2(.31,1.74)).g-.42;
-        float offAxis = (phase-cluster)*6.1+(fissure+.24*scar)*(.91+reach*.11);
-        float width = .088+reach*.008;
-        float band = exp(-abs(offAxis)/width) * exp(-reach*.046);
-        float gloss = 1.-smoothstep(.16,.81,roughnessFactor);
-        float reflectance = (.09+.91*gloss) * band * smear * (.49+.49*scar);
-        vec3 lamp = mix(vec3(1.,.024,.012),vec3(.024,.67,.29),mod(cluster,2.));
-        if(cluster>=0. && cluster<=21.) totalEmissiveRadiance += lamp*reflectance;
-      }
-    `,
-      )
-    }
+  if (cap) wetPlaza(land)
   // Mix the same terrain field in oblique UV frames at two additional scales.
   // The smallest grains fade into larger windblown patches at distance.
   if (desert)
@@ -171,11 +140,13 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         '#include <map_fragment>',
         `
       #include <map_fragment>
-      float ripple=sin(vMapUv.y*143.+sin(vMapUv.x*21.)+7.*sin(vMapUv.y*22.+vMapUv.x*11.));
+      float line = vMapUv.x*72. + vMapUv.y*41. + 2.21*sin(6.*vMapUv.y+1.9*sin(7.*vMapUv.x));
+      float ripple = sin(line) + .35*sin(line*2. + 1.2);
+      float visibility = 1.-smoothstep(.47,2.85,fwidth(line));
       vec2 crossWind=mat2(.83,.56,-.56,.83)*vMapUv;
       float drift=texture2D(map,crossWind*.29).g;
       float grit=texture2D(map,crossWind*3.72).g;
-      diffuseColor.rgb *= .54+.37*drift+.43*grit+.065*ripple*smoothstep(.29,.63,drift)*(1.-smoothstep(4.,11.,length(vViewPosition)));
+      diffuseColor.rgb *= .62+.31*drift+.32*grit+.211*ripple*visibility*smoothstep(.21,.55,drift);
       diffuseColor.rgb *= mix(vec3(.78,.69,.59),vec3(1.11,1.055,.93),smoothstep(.15,.86,drift));
     `,
       )
@@ -244,21 +215,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       mat,
     )
   }
-  const height = (x: number, z: number) => {
-    const slope = T.MathUtils.smoothstep(max(Math.abs(x) * 1.24, -z, z * 0.97), 7, 20)
-    const terrain = cap
-      ? slope * 1.4
-      : desert
-        ? slope * 2.4 +
-          0.134 * cos(x * 0.51 + z * 0.31) +
-          0.16 * sin(x * 0.64 - z * 0.33 + sin(x * 0.77)) +
-          0.105 * cos(z * 0.97 + sin(x * 0.74)) +
-          0.039 * sin(z * 2.2 + x * 0.92 + cos(z * 0.73))
-        : slope * 2.1 + 0.18 * sin(x * 0.52 + z * 0.4) + 0.27 * cos(z * 0.37)
-    // Keep the entire undercarriage footprint level on every planet.
-    const approach = hypot(max(0, -x, x - 9), max(0, 8 - z, z - 21))
-    return 1 + (terrain - 1) * T.MathUtils.smoothstep(approach, 0, desert ? 5.8 : 4.6)
-  }
+  const height = terrainHeight(planet)
   const grid = desert ? 116 : 84
   const floor = new T.PlaneGeometry(74, 74, grid, grid).rotateX(-PI / 2)
   const points = floor.attributes.position
@@ -325,13 +282,13 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     )
     scene.add(sheet)
     const w = 11 + wind() * 24
-    sheet.scale.set(w, w * (cap ? 0.53 : desert ? 0.19 : 0.34), 1)
+    sheet.scale.set(w, w * (cap ? 0.53 : desert ? 0.064 + 0.22 * wind() ** 2 : 0.34), 1)
     const drift = desert ? 2.4 + wind() * 2.2 : 0.55 + wind() * 1.2
     animated.push((t) => {
       const u = ((x + t * drift) % 58) - 29
       sheet.position.set(u, height(u, z) + 0.53 + 0.6 * sin(t * 0.62 + i), z)
       sheet.material.opacity =
-        (desert ? 0.36 : 0.17) * (1 - (u * u) / 841) * (0.81 + 0.19 * sin(i + t * 0.46))
+        (desert ? 0.15 + 0.14 * sin(i * 7.3) : 0.17) * (1 - (u * u) / 841) * (0.81 + 0.19 * sin(i + t * 0.46))
     })
   }
 
@@ -346,6 +303,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
   if (cap) {
     // Tiny unoccluded windows in the city beyond the plaza.
     const windows = new T.MeshBasicMaterial({ vertexColors: true, fog: false })
+    windows.userData.keepBatch = true
     // Receding, illuminated terraces with a radio spire on the crown.
     const skyline = rng(2029)
     for (let i = 0; i < 43; i++) {
@@ -354,27 +312,34 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         x = r * cos(a),
         z = r * sin(a)
       if (z > 0 && Math.abs(x - 4.4) < 18) continue
-      const floors = 4 + Math.floor(skyline() * 9)
-      const w = 4 + skyline() * 6.7
-      const octagonal = i % 3 !== 0
+      // Wide stepped hotels, slim light wells and partially evacuated
+      // office towers have different rhythms, silhouettes and occupancy.
+      const hotel = i % 4 === 0
+      const shaft = i % 4 === 3
+      const floors = (shaft ? 8 : 4) + Math.floor(skyline() * (hotel ? 5 : 9))
+      const w = (hotel ? 8.4 : shaft ? 3 : 5) + skyline() * (shaft ? 2 : 6.7)
+      const octagonal = !hotel && i % 3 !== 0
       const faces = octagonal ? 8 : 4
-      const setback = 1 + Math.floor(skyline() * 3)
+      const setback = hotel ? 1 : shaft ? 6 : 1 + Math.floor(skyline() * 3)
       const tierHeight = 2.3 + skyline() * 1.23
-      const roomColor = i % 3 === 1 ? 0x9dacb9 : i % 3 === 0 ? 0xbdb49c : 0xc79e78
+      const roomColor = hotel ? 0x8eafaf : i % 3 === 1 ? 0xb3c2e1 : i % 3 === 0 ? 0xc5c0af : 0xe0a06b
+      const occupancy = 0.39 + 0.58 * skyline()
+      const shift = hotel ? 0.086 : shaft ? -0.045 : 0
       for (let f = 0; f < floors; f++) {
         const level = Math.floor(f / setback)
-        const radius = w * (1 - (0.68 * level * setback) / floors)
+        const radius = w * (1 - ((shaft ? 0.21 : 0.68) * level * setback) / floors)
         const rise = f * tierHeight
         cylinders(
           x,
           rise,
           z,
           radius,
-          radius * 0.978,
+          radius * (hotel ? 0.9 : 0.978),
           tierHeight * 1.03,
           faces,
-          i % 2 ? 0x354054 : 0x27272f,
+          i % 2 ? 0x1b2537 : 0x14141d,
           metal,
+          PI / faces + shift,
         )
         if ((f + 1) % setback === 0)
           cylinders(
@@ -387,29 +352,32 @@ export function makeArena(scene: T.Scene, planet: Planet) {
             faces,
             0x53565c,
             metal,
+            PI / faces + shift,
           )
         // Occupied room clusters and dark gaps beneath the parapet.
         for (let j = 0; j < faces; j++) {
-          const theta = (tau * j) / faces
+          const theta = (tau * j) / faces + shift
           const facing = -x * sin(theta) - z * cos(theta)
-          if (facing < 0 || skyline() < 0.4) continue
-          const chord = 2 * radius * sin(PI / faces)
-          const wall = radius * cos(PI / faces)
-          const n = Math.ceil(chord / 0.93)
+          if (facing < 0 || skyline() > occupancy + (hotel ? 0.31 : 0)) continue
+          const chord = 2 * radius * (hotel ? 0.965 : 0.99) * sin(PI / faces)
+          const wall = radius * (hotel ? 0.97 : 1) * cos(PI / faces)
+          const n = Math.ceil(chord / (hotel ? 0.79 : shaft ? 1.14 : 0.98))
+          const darkBay = skyline() * n
+          const power = (0.31 + 0.89 * skyline()) * (1.36 - r * 0.01)
           for (let k = 0; k < n; k++) {
-            if (skyline() < 0.31) continue
+            if (Math.abs(k - darkBay) < (shaft ? 0.63 : 1.11) || skyline() < (hotel ? 0.09 : 0.29)) continue
             const across = chord * ((k + 0.5) / n - 0.5)
             // A pair of narrow panes on the outward face of the floor.
             // Unseen sides need no geometry at this distance.
-            const h = 0.123 + 0.208 * skyline()
-            const strength = 0.125 + 1.29 * skyline() ** 2
+            const h = (shaft ? 0.58 : hotel ? 0.15 : 0.22) + 0.11 * skyline()
+            const strength = power * (0.18 + 1.03 * skyline() ** 2)
             const w = chord / n
-            const count = sin(x + k * 9 + f) > 0.18 ? 1 : 2
+            const count = hotel || shaft || sin(x + k * 9 + f) > -0.12 ? 1 : 2
             for (let pane = 0; pane < count; pane++) {
               const edge = across + (count === 1 ? 0 : (pane - 0.5) * 0.38 * w)
-              const y = rise - 0.25 + 0.15 * cos(x + f * 13) + 0.042 * sin(k + x)
+              const y = rise - 0.41 + 0.12 * cos(x + f * 13)
               yard.add(
-                new T.PlaneGeometry(w * (count === 1 ? 0.52 : 0.315), h)
+                new T.PlaneGeometry(w * (hotel ? 0.82 : shaft ? 0.29 : count === 1 ? 0.55 : 0.285), h)
                   .rotateY(theta)
                   .translate(
                     x + sin(theta) * wall + cos(theta) * edge,
@@ -423,7 +391,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           }
         }
       }
-      if (i % 3 !== 1) {
+      if (i % 3 !== 1 && !hotel) {
         const top = (floors - 0.5) * tierHeight,
           mast = 2.3 + skyline() * 6.3
         cylinders(x, top + mast * 0.5, z, 0.25, 0.08, mast, 6, steel)
@@ -431,19 +399,112 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       }
       if (i % 10 === 1) inferno(x, floors * tierHeight - 2, z, 2.65)
     }
+    // The stepped roof of the civic hall stands lower than the offices.
+    // Burnt-out bays and missing panes cut through its lit cornices.
+    const glass = rng(113903)
+    for (let tier = 0; tier < 7; tier++) {
+      const w = 29 - tier * 3.96,
+        h = 3.94 + tier * 2.49,
+        z = -36 - tier * 1.12
+      const cx = 7.2 - tier * 0.46
+      box(cx, h, z, w, 2.67, 10, 0x18202b, metal)
+      box(cx, h + 1.14, z, w + 0.61, 0.24, 10.8, 0x47576b, metal)
+      yard.add(
+        new T.PlaneGeometry(w + 0.64, 0.092).translate(cx, h + 1.22, z + 5.43),
+        color(0xb5d2de, 0.17 + 0.16 * glass()),
+        windows,
+      )
+      for (let bay = 0; bay < w - 1; bay++) {
+        const u = cx + 0.78 + bay - w * 0.5
+        if (glass() < 0.19 || Math.abs(u - cx - tier * 0.84) < 2.59) continue
+        yard.add(
+          new T.PlaneGeometry(0.79, 0.19 + 0.11 * glass()).translate(u, h + 0.51, z + 5.01),
+          color(0x95b4b0, 0.37 + 0.72 * glass()),
+          windows,
+        )
+        if (bay % 4 === 0) box(u, h, z + 5.15, 0.13, 2.1, 0.15, 0x272830, metal)
+      }
+    }
+    // A broad flight at either end of the sunken promenade. The flights
+    // occupy the inaccessible apron beyond the northern combat boundary.
+    for (const sign of [-1, 1]) {
+      const rise = 3.17 / 17
+      const angle = sign * 0.63
+      const anchor = sign < 0 ? -8.65 : 2.53
+      const stair = (geo: T.BufferGeometry, paint: number | T.Color, mat: T.Material) =>
+        yard.add(geo.rotateY(angle).translate(anchor, 1.42, -23.5), paint, mat)
+      for (let j = 0; j < 17; j++) {
+        const top = (j + 1) * rise
+        const z = -j * 0.299
+        // The western stairs have lost several treads in the blast.
+        const damage = sign < 0 && j > 4 && j < 10 ? 0.41 + glass() * 0.84 : 0
+        stair(
+          new T.BoxGeometry(3.88 - damage, top, 0.314).translate(-damage * 0.5, top * 0.5, z),
+          color(ivory, 0.85 + 0.31 * glass()),
+          stone,
+        )
+        stair(
+          new T.BoxGeometry(3.91 - damage, 0.046, 0.11).translate(-damage * 0.5, top, z + 0.135),
+          color(0xcac2b3, 0.25 + glass() * 0.18),
+          windows,
+        )
+      }
+      for (const side of [-1, 1]) {
+        for (let j = 0; j < 6; j++) {
+          if (sign < 0 && j === 2) continue
+          stair(
+            new T.BoxGeometry(0.066, 0.91, 0.066).translate(1.89 * side, 0.62 + j * rise * 3, -j * 0.897),
+            steel,
+            metal,
+          )
+        }
+        stair(
+          new T.BoxGeometry(0.069, 0.073, 5.56)
+            .rotateX(Math.atan2(rise, 0.299))
+            .translate(side * 1.89, 2.55, -2.39),
+          steel,
+          metal,
+        )
+      }
+    }
     // The surviving sweep of the peace plaza, hung with narrow pennants.
+    const rimHeight = (i: number) =>
+      5.31 + 2.16 * sin((i - 21) * lampArc - 0.08) ** 2 - (i === 25 || i === 26 ? 0.58 : 0)
     for (let i = 0; i < 43; i++) {
-      const a = (i - 21) * 0.113
+      const a = (i - 21) * lampArc
       const x = 28 * sin(a),
         z = -28 * cos(a)
-      const height = 5.2 + (i > 28 ? 1.4 : 0)
+      const height = rimHeight(i)
       if (i === 15 || i === 31) continue
-      box(x, height * 0.5, z, 3.42, height, 1.25, 0x8b8c89, blockMat, -a)
-      box(x, height, z, 3.23, 1.56, 1.83, color(ivory, 2.15), stone, -a)
-      box(x, height - 0.91, z, 3.23, 0.088, 1.83, 0x96886f, glow, -a)
+      box(x, height * 0.5, z, 3.42, height, 1.25, 0x263335, blockMat, -a)
+      const burnt = i === 25 || i === 26 || i === 16 || i === 36
+      box(x, height, z, 3.23, 1.56, 1.83, color(ivory, burnt ? 0.31 : 1.96 + 0.37 * sin(i * 0.63)), stone, -a)
+      if (!burnt) box(x, height - 0.91, z, 3.23, 0.088, 1.83, 0x96886f, glow, -a)
       box(x, height + 0.86, z, 3.43, 0.11, 1.94, steel, metal, -a)
+      // The bronze handrail follows the curve without stepping between
+      // joints. Short vertical pickets retain the silhouette at dusk.
+      if (i < 42 && i !== 14 && i !== 30) {
+        const next = a + lampArc
+        const endY = rimHeight(i + 1)
+        const t = (a + next) * 0.5
+        const run = 56 * sin(lampArc * 0.5)
+        const rise = endY - height
+        yard.add(
+          new T.BoxGeometry(hypot(run, rise), 0.063, 0.071)
+            .rotateZ(Math.atan2(rise, run))
+            .rotateY(-t)
+            .translate(28 * sin(t), (height + endY) * 0.5 + 1.27, -28 * cos(t)),
+          color(gold, 0.68),
+          metal,
+        )
+      }
+      // Pale limestone curb along the shadowed band.
+      box(27 * sin(a), 1.69, -27 * cos(a), 3.12, 0.49, 0.29, color(ivory, burnt ? 0.42 : 1.17), stone, -a)
+      box(x, height + 1.08, z, 0.064, 0.44, 0.07, steel, metal, -a)
       if (i % 2) continue
       const light = i % 4 === 0 ? 0xff391e : 0x65ffae
+      const power = lampPower[i / 2]
+      if (!power) continue
       cylinders(x, height + 3.8, z, 0.065, 0.042, 6.2, 6, steel, metal)
       box(x, height + 6.55, z, 1.46, 0.062, 0.1, gold, metal, -a)
       for (const [u, c] of [
@@ -459,19 +520,34 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           const f = (2.4 - v) / 4.8
           p.setXYZ(
             j,
-            q + f * f * (0.21 + 0.2 * cos(i)),
-            v + 0.11 * sin(q * 4 + i) * f * f,
+            q + f * f * (0.49 + 0.42 * cos(i)),
+            v + f * f * (0.21 * sin(q * 4 + i) + (burnt ? 1.22 + 0.74 * sin(11 * q + i) : 0.23 * sin(i))),
             0.08 + 0.067 * sin(q * 14 + f * 4 + i) + 0.2 * f * sin(i + f * 5 + q * 0.25),
           )
         }
         cloth.computeVertexNormals()
-        yard.add(cloth.rotateY(-a).translate(x, height + 4.15, z), color(c, 1.85), stone)
+        yard.add(cloth.rotateY(-a).translate(x, height + 4.15, z), color(c, burnt ? 0.71 : 1.95), stone)
       }
-      box(x, height + 1.21, z, 0.25, 0.32, 0.32, color(light, 2.2), windows)
-      box(x - 0.86 * sin(a), 1.66, z + 0.86 * cos(a), 0.46, 0.14, 0.61, color(light, 1.4), windows, -a)
-      shine(x - 1.09 * sin(a), 1.66, z + 1.09 * cos(a), color(light, 0.91), 1.25)
-      shine(x, height + 1.2, z, color(light, 1.17), 1.42)
-      lights.push({ x: x * 0.84, z: z * 0.84, c: color(light, 0.29) })
+      // Stand the bulbs proud of the curb and flag fabric. The halo
+      // sits just ahead of the lit glass so the lens cannot occlude it
+      // when the adaptive renderer skips the full lens pass.
+      const dx = sin(a),
+        dz = -cos(a)
+      const u = lampRadius * dx,
+        v = lampRadius * dz
+      box(u, 1.92, v, 0.44, 0.32, 0.31, color(light, 3.7 * power), windows, -a)
+      box(u, height + 1.17, v, 0.31, 0.31, 0.24, color(light, 2.8 * power), windows, -a)
+      for (const [y, size] of [
+        [1.92, 1.39],
+        [height + 1.17, 1.35],
+      ]) {
+        const glass = i % 4 === 0 ? 0xff2615 : 0x23ff75
+        const lens = shine(u - dx * 0.24, y, v - dz * 0.24, color(glass, 2.18 * power), size * 1.37)
+        lens.material.fog = false
+        lens.material.toneMapped = false
+        lens.material.opacity = 0.89
+      }
+      lights.push({ x: x * 0.84, z: z * 0.84, c: color(light, 0.23 * power) })
     }
     // The broken triumphal arch to port and the surviving gate to starboard.
     for (const [x, z, h] of [
@@ -729,40 +805,67 @@ export function makeArena(scene: T.Scene, planet: Planet) {
   if (desert) {
     const courses = rng(42019)
     const casing = material('casing')
+    // Broad stains span many courses. Vary oxidized streaking across the
+    // stone instead of repeating the little square block texture verbatim.
+    casing.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        #include <map_fragment>
+        vec2 slopeUV = vMapUv * vec2(.34, .19);
+        float fault = texture2D(map, slopeUV).r;
+        // Hand-set courses with irregular joints. Wider, deeper gaps on the
+        // eroded lower slopes, pale limestone around surviving casing.
+        vec2 rows = vMapUv * vec2(3.2, 9.3);
+        vec2 aa = min(fwidth(rows),vec2(.44));
+        rows.y += .13*(fault-.55)+.17*sin(rows.y*1.6);
+        rows.x += .12*sin(rows.x*1.8) + .19*fault;
+        float bed = floor(rows.y);
+        rows.x += fract(sin(bed*31.24)*244.5)*.77;
+        vec2 edges = abs(fract(rows)-.5);
+
+        vec2 channel = smoothstep(vec2(.41)-aa*.7,vec2(.50)+aa*.7,edges+.05*(fault-.51));
+        vec2 unit = floor(rows);
+        float grain = fract(sin(dot(unit,vec2(24.37,19.7)))*134.7);
+        float wear = smoothstep(.13,.67,fault);
+        diffuseColor.rgb *= (.66+.65*grain)*(1.-(.63-.23*wear)*max(.84*channel.x,channel.y));
+        float oxide = texture2D(map, slopeUV*vec2(3.7,1.42)+.046*fault).g;
+        diffuseColor.rgb *= mix(vec3(.63,.50,.4),vec3(1.29,1.21,1.06),
+          smoothstep(.24,.85, fault*.64 + oxide*.36));
+      `,
+      )
+    }
     // Mirrored solar seal, wing reliefs and nested pylons frame the tomb.
     for (const [x, z, size] of [
-      [-36, -53, 34],
-      [35, -57, 31],
+      [-39, -69, 34],
+      [34, -52, 33],
       [-45, 2, 25],
       [37, 45, 28],
       [52, 12, 23],
     ]) {
-      // Battered casing stones step back course by course.
-      const levels = Math.round(size / 0.58)
-      for (let i = 0; i < levels; i++) {
-        const rise = size / levels
-        const radius = (levels - i) * rise * 1.05
-        const taper = rise * (0.56 + courses() * 0.35)
-        const block = new T.CylinderGeometry(radius - taper, radius, rise * 1.11, 4)
-          .rotateY(0.035 + sin(x) * 0.19 + 0.004 * sin(i * 17 + x))
-          .translate(x, rise * (i + 0.5) - 2, z)
-          .toNonIndexed()
-        block.computeVertexNormals()
-        yard.add(block, color(0xb3865c, 0.89 + 0.064 * courses()), casing)
-        block.userData.wrap = true
-        // Use one continuous field of erosion across the casing courses.
-        const { position, uv } = block.attributes
-        for (let j = 0; j < position.count; j++) {
-          const u = position.getX(j),
-            v = position.getY(j),
-            w = position.getZ(j)
-          const nx = block.attributes.normal.getX(j),
-            nz = block.attributes.normal.getZ(j)
-          uv.setXY(j, (u * nz - w * nx) / 6.6, (v + 0.041 * sin(w * 0.52 + u * 0.27)) / 9.3)
-        }
-      }
+      const block = pyramid(x, z, size, courses)
+      const uv = block.attributes.uv
+      yard.add(block, x < 0 ? 0xb88256 : 0xd59b69, casing)
+      block.setAttribute('uv', uv)
+      block.userData.wrap = true
     }
     const lettering = material('inscription')
+    lettering.userData.keepBatch = true
+    lettering.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `
+        #include <map_fragment>
+        // Sharpen the recessed cuts after mip filtering, without adding
+        // small geometry which would disappear at the lower detail tier.
+        float recess = texture2D(bumpMap,vMapUv).r;
+        float lip = texture2D(bumpMap,vMapUv+vec2(.009,-.009)).r;
+        diffuseColor.rgb *= .32+.87*smoothstep(.14,.47, sampledDiffuseColor.g);
+        diffuseColor.rgb *= 1.+clamp((recess-lip)*2.65,-.52,.86);
+      `,
+      )
+    }
+    let sequence = 0
     const glyph = (
       x: number,
       y: number,
@@ -772,7 +875,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       slope: number,
       paint: number,
     ) => {
-      const cell = Math.floor(16 * courses())
+      const cell = (sequence++ * 7 + Math.floor(x * 3) + 96) & 15
       const face = new T.PlaneGeometry(width, rise)
       const pos = face.attributes.position
       for (let i = 0; i < pos.count; i++) pos.setZ(i, -slope * pos.getY(i))
@@ -814,36 +917,45 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       const x = s * 10
       for (let i = 0; i < 18; i++) {
         const width = 12 - 0.13 * i
-        const blocks = i % 2 ? 4 : 3
+        const blocks = s > 0 && i >= 10 ? 3 : 3 + Math.floor(courses() * 2)
         for (let j = 0; j < blocks; j++) {
           const unit = width / blocks
           const u = x - width / 2 + (j + 0.5) * unit
-          const broken = s === 1 && i >= 14 && j === blocks - 1
-          if (broken && i >= 16) continue
+          const broken = s === 1 && i >= 10 && j === blocks - 1
+          if (broken && i >= 12) continue
+          const spall = broken ? 1.2 * (i - 9) : 0
           box(
-            u,
+            u - spall / 2,
             i + 0.5,
-            -32,
-            unit,
-            0.99,
+            -32 + 0.39 * courses(),
+            Math.max(0.4, unit - 0.04 - spall),
+            0.96,
             9 - 0.13 * i,
             color(i % 4 ? clay : sandstone, 0.75 + 0.32 * rand()),
             stone,
           )
         }
       }
-      for (let i = 0; i < 4; i++)
+      // Collapsed eastern corner and rubble caught on its lower ledge.
+      if (s > 0)
+        for (let k = 0; k < 36; k++) {
+          const u = 12 + 2.8 * courses(),
+            v = -30 + courses() * 2
+          const r = 0.19 + courses() * 0.66
+          yard.add(lode(u, 11.55 - (u - 12) * 0.43, v, r, r * (1 + courses()), r, 6, 3), clay, stone)
+        }
+      for (let i = 0; i < (s > 0 ? 2 : 4); i++)
         box(
-          x - (s > 0 ? 1.6 : 0),
+          x - (s > 0 ? 2.2 : 0),
           18 + i * 0.34,
           -32,
-          (s > 0 ? 6.8 : 10) + i * 0.6,
+          (s > 0 ? 5.2 : 10) + i * 0.6,
           0.32,
           6.94 + i * 0.64,
           sandstone,
           stone,
         )
-      for (const dx of [-3, 0, 3]) {
+      for (const dx of s < 0 ? [-3, 0, 3] : [-3, -0.4]) {
         box(x + dx, 11, -27.85, 0.97, 13, 1.07, sandstone, stone)
         relief(x + dx, 5, -27.27, 20)
       }
@@ -866,38 +978,55 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     }
     box(0, 14.6, -26.75, 10.8, 5.4, 1.46, sandstone, stone)
     for (let i = -8; i <= 8; i++) {
-      const x = i * 0.59
-      box(x, 16.35, -26, 0.49, 1.68, 0.062, clay, stone)
-      relief(x, 15.54, -25.958, 3)
+      const x = i * 0.602
+      box(x, 16.35, -26, 0.57, 1.88, 0.093, 0x69432b, stone)
+      for (let k = 0; k < 2; k++) glyph(x, 15.95 + 0.86 * k, -25.886, 0.555, 0.86, 0, 0xe2b78c)
     }
     yard.tube(0, 14.9, -25.99, 0.98, 0.34, 0x3a1f13, stone)
     yard.tube(0, 14.9, -25.828, 0.83, 0.091, gold, metal)
     yard.tube(0, 14.9, -25.78, 0.66, 0.21, sandstone, stone)
-    yard.tube(0, 14.9, -25.64, 0.102, 0.087, 0xcbf3ff, glow)
+    for (const side of [-1, 1]) girder(-0.18, 14.9, -25.65, 0.26, 0.38 * side, 0.126, 0x351e11, stone)
+    yard.tube(0, 14.9, -25.55, 0.102, 0.087, 0xcbf3ff, glow)
     for (const [m, parts] of yard.groups)
       for (const g of parts.slice(tomb.get(m) ?? 0)) g.scale(0.82, 0.78, 1)
-    shine(0, 11.62, -25.48, color(0x86c7ff, 0.88), 6.1, 0.11)
-    shine(0, 11.62, -25.48, color(0x2278ef, 0.61), 2.37)
-    const beam = new T.PointLight(0x428aff, 8, 3)
+    shine(0, 11.62, -25.48, color(0x86c7ff, 0.69), 5.1, 0.11)
+    shine(0, 11.62, -25.48, color(0x2278ef, 0.47), 1.53)
+    const beam = new T.PointLight(0x428aff, 3, 2.2)
     beam.position.set(0, 11.62, -25.14)
     scene.add(beam)
     shine(0, 4.8, -28, color(0x479fee, 0.88), 5.3, 0.29)
     for (const [x, z, h] of [
-      [-9.6, 2, 4.75],
-      [10.8, -1, 7.3],
-      [-6, -12, 11],
-      [7, -13, 5.8],
-      [-17, -8, 9.2],
-      [19, -9, 8],
+      [-9.6, 2, 3.8],
+      [11.7, -0.4, 9.4],
+      [-6, -12, 10.45],
+      [7, -13, 3.24],
+      [-17, -8, 5.56],
+      [19, -9, 6.33],
       [-15, 11, 12],
       [15, 12, 14],
       [-8, 21, 8],
       [15, 21, 12],
     ]) {
-      const y = block(x, z, 3.06, h, 3.06)
-      for (let i = 0; i < 4; i++)
-        box(x, y + i * 0.39 - 0.16, z, 3 - i * 0.23, 0.44, 3 - i * 0.23, i === 2 ? copper : sandstone, stone)
+      // Plinths are partially buried. Define the top independently of
+      // local sand depth so the stone does not ride up on the dune.
+      const y = block(x, z, 3.06, h - lee(x, z), 3.06) - lee(x, z)
       const broken = h < 8
+      const steps = broken ? 2 : x > 0 ? 3 : 4
+      const base = y + (broken ? 0.66 : 1.17)
+      for (let i = 0; i < steps; i++) {
+        const lift = (base - y + 0.74) / steps
+        box(
+          x,
+          y - 0.74 + (i + 0.5) * lift,
+          z,
+          3 - i * 0.28,
+          lift + 0.04,
+          3 - i * 0.26,
+          i === 2 ? copper : sandstone,
+          stone,
+          0.057 * sin(i + z),
+        )
+      }
       // Fist-sized spalls and a fan of larger detritus at each monument.
       for (let i = 0; i < 18; i++) {
         const a = rand() * tau
@@ -913,10 +1042,9 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       }
       // The face narrows continuously above the plinth, with the
       // inscription carried in a deeply cut chase down the dressed side.
-      const base = y + 1.17
-      const span = h - 1.17
+      const span = h + y - base
       const half = 0.86 + 0.12 * sin(3 * x + z)
-      const tip = broken ? half * 0.78 : 0.478
+      const tip = broken ? half * 0.82 : 0.431 + 0.082 * sin(x)
       const taper = (half - tip) / span
       const profile = [
         [-0.25, -0.084],
@@ -933,7 +1061,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         [-0.322, 0],
       ]
       const shape = new T.Shape(profile.map(([a, b]) => new T.Vector2(a, -b)))
-      const shaft = new T.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false, steps: 8 }).rotateX(
+      const shaft = new T.ExtrudeGeometry(shape, { depth: span, bevelEnabled: false, steps: 17 }).rotateX(
         -PI / 2,
       )
       const p = shaft.attributes.position
@@ -944,20 +1072,24 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         const distance = v * taper
         const carved = Math.abs(a) < 0.33
         const notch = Math.sin(11.1 * a + 2.79 * v + 5.7 * b + x)
-        const chip = carved ? 0 : (0.013 + 0.071 * Math.max(0, notch - 0.36)) * (1 + sin(b * 21.7 + z * v))
+        const chip = carved
+          ? 0
+          : (0.014 + (broken ? 0.21 : 0.13) * Math.max(0, notch - 0.26)) * (1 + sin(b * 21.7 + z * v))
         const width = carved ? a : a - Math.sign(a) * (distance + chip)
         const depth = b + half - (b < -half ? -distance : distance) - chip
         const fracture = broken
-          ? Math.min(1, Math.max(0, (v / span - 0.71) * 3.5)) * (0.47 * width + 0.28 * depth + 0.098 * notch)
+          ? Math.min(1, Math.max(0, (v / span - 0.71) * 3.5)) *
+            (0.71 * sin(x) * width + 0.36 * cos(z) * depth + 0.18 * notch)
           : 0
         p.setXYZ(i, x + width, base + v + fracture, z + depth)
       }
       shaft.computeVertexNormals()
       yard.add(shaft, color(sandstone, 0.95 + 0.14 * sin(x)), stone)
-      const length = span - (broken ? 0.38 : 0)
+      const length = span - (broken ? 0.71 : 0)
       const count = Math.round(length / 0.69)
       for (let j = 0; j < count; j++) {
         const row = ((j + 0.5) * length) / count
+        if ((broken && j % 3 === 1) || (x > 0 && j < count * 0.55)) continue
         glyph(x, base + row, z + half - row * taper - 0.074, 0.501, length / count, taper, sandstone)
       }
       if (broken) {
@@ -967,7 +1099,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           yard.add(
             lode(
               u,
-              base + span - 0.24 + 0.47 * (u - x) + 0.28 * (v - z),
+              base + span - 0.24 + 0.71 * sin(x) * (u - x) + 0.36 * cos(z) * (v - z),
               v,
               0.21,
               0.29 + rand() * 0.18,
@@ -990,6 +1122,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         z = 32 * cos(a),
         h = 3 + rand() * 6
       if ((z > 0 && Math.abs(x - 4.4) < 12) || (z < 0 && Math.abs(x) < 14)) continue
+      if (i % 3 === 1 || i === 9) continue
       const shaft = h * (0.54 + 0.35 * cos(i * 1.46)) + 2.5
       const fracture = new T.CylinderGeometry(1.28, 1.76, shaft, 14, 5)
       const p = fracture.attributes.position
@@ -1021,6 +1154,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         )
       }
       // The upper course lies half buried in the sand at the base.
+      if (i % 2) continue
       const fallen = new T.CylinderGeometry(1.17, 1.47, 3.66, 10)
         .rotateZ(1.2 + 0.44 * sin(x))
         .rotateY(i * 0.83)
@@ -1028,95 +1162,94 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     }
   }
   if (mine) {
+    // Keep the small work lamps and warning indicators in one batch even
+    // when adaptive detail drops the surrounding trim.
+    const workLight = new T.MeshBasicMaterial({ vertexColors: true })
+    workLight.userData.keepBatch = true
     // Fractured basalt laccoliths and narrow, near-vertical columnar joints.
     // Leave the +Z valley open for the descent to the pad.
-    const mineral = material('ore', 0.89, 0.86)
+    const mineral = material('ore', 0.93, 0.64)
     mineral.metalnessMap = mineral.roughnessMap
     mineral.onBeforeCompile = (shader) => {
       shader.fragmentShader = shader.fragmentShader.replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-      diffuseColor.rgb += vec3(.21,.38,.361)*metalnessFactor;
+      // The cooling bands follow the dip of the rock's UVs, interrupted
+      // by fine ash and hairline cracks. Soft filtering fades distant bands.
+      float wear = texture2D(map, vMapUv*vec2(.47,1.7)).g;
+      float layer = 62.*vMapUv.y + 1.68*sin(12.*vMapUv.x + 7.*vMapUv.y) + 2.1*wear;
+      float fade = (1.-smoothstep(.52,3.2,fwidth(layer)))*(.52+.48*wear);
+      float ridge = sin(layer)+.53*sin(layer*2.07);
+      float band = smoothstep(-.46,.31,ridge);
+      diffuseColor.rgb *= mix(vec3(1.),mix(vec3(.48,.46,.47),vec3(1.29,1.15,1.08),band),fade);
+      diffuseColor.rgb += vec3(.16,.29,.26)*metalnessFactor;
       totalEmissiveRadiance += vec3(.008,.014,.018)*metalnessFactor;
 `,
       )
     }
-    for (let i = 0; i < 94; i++) {
-      const angle = i * 2.4,
-        r = 34 + rand() * 38,
-        x = r * sin(angle),
-        z = r * cos(angle)
-      if (z > 0 && Math.abs(x - 4.4) < 24) continue
-      const h = (16 + rand() * 36) * (z < 0 && Math.abs(x) < 23 ? 0.34 : 1)
-      const b = 7 + rand() * 7
-      yard.add(lode(x, -4, z, b, h, b * 0.88, 9, 6, 0.62), color(0x525c5f, 0.46 + rand()), stone)
-      if (r < 47) {
-        for (let k = 0; k < 7; k++) {
-          const u = x * 0.86 + rand() * 9 - 4.5
-          const v = z * 0.86 + rand() * 9 - 4.5
-          yard.add(
-            lode(u, -1, v, 1.7, h * (0.21 + rand() * 0.63), 1.7, 5, 3),
-            color(0x535355, 0.45 + rand()),
-            stone,
-          )
-        }
-      }
+    // Separate the ashy floor from vertical basalt. Fine scoria sits on
+    // warm dust, broken by cool exposed stone in the wheel ruts.
+    land.onBeforeCompile = (shader) => {
+      shader.fragmentShader = shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        vec2 crossUV = mat2(.8,-.6,.6,.8)*vMapUv;
+        float dust = smoothstep(.25,.79,texture2D(map,crossUV*.38).r);
+        float scoria = texture2D(map,crossUV*4.68).g;
+        diffuseColor.rgb *= (.68+.76*scoria)*mix(vec3(.84,.93,1.08),vec3(1.55,1.12,.88),dust);
+        `,
+      )
     }
     const strata = rng(4128)
-    const ridge = escarpment(field)
-    yard.add(ridge, 0x63564d, mineral)
-    ridge.userData.wrap = true
-    const { position, normal, color: rgb } = ridge.attributes
-    for (let k = 0; k < position.count; k++) {
-      const x = position.getX(k),
-        y = position.getY(k)
-      const depth = position.getZ(k)
-      ridge.attributes.uv.setXY(k, (x + 0.21 * depth) / 7.6, (y + 0.18 * depth) / 11.2)
-      const rake = max(0, normal.getY(k) - normal.getX(k) * 0.45)
-      const hot = T.MathUtils.smoothstep(y, 6, 16) * rake
-      const cavity = T.MathUtils.smoothstep(depth, -35, -29)
-      const shadow =
-        (0.49 + 0.34 * normal.getZ(k) + 0.21 * cos(x * 0.77 + sin(y * 0.88))) * (0.36 + 0.89 * cavity)
-      rgb.setXYZ(
-        k,
-        rgb.getX(k) * shadow + hot * 0.79,
-        rgb.getY(k) * shadow + hot * 0.23,
-        rgb.getZ(k) * shadow + hot * 0.064,
-      )
-    }
-    // Collapsed dikes rise above the central haul line in irregular
-    // ledges. Split faces catch the last amber light over the mine.
-    for (let i = 0; i < 53; i++) {
-      const side = i % 2 ? 1 : -1
-      const arc = i / 52,
-        x = (4.52 + arc * 21 + strata() * 2) * side
-      const y = 0.78 + strata() * 3.66
-      const z = -29.6 + strata() * 2
-      const r = 0.74 + strata() * 1.49,
-        h = 4.55 + arc * 7 + strata() * 7
-      yard.add(
-        lode(x, -0.65, z, r, h + y + 0.65, r, 7, 6, 0.49),
-        color(0x7e7268, 0.72 + 0.47 * strata()),
-        mineral,
-      )
-      if (i % 3 === 1)
-        yard.add(
-          lode(x - 0.51, y + h * 0.61, z + 0.48, r * 1.58, 1.62, r * 1.42, 6, 3, 0.31),
-          color(0x79584a, 0.84 + 0.45 * strata()),
-          mineral,
+    // Retain the unwrapped UVs and bake ambient occlusion under overhangs
+    // for both render tiers. High shelves catch light from the western sky.
+    function basalt(geo: T.BufferGeometry, mat: T.Material, tint: T.Color, distant = false) {
+      const { uv, normal, position } = geo.attributes
+      yard.add(geo, tint, mat)
+      geo.setAttribute('uv', uv)
+      geo.userData.wrap = true
+      const rgb = geo.attributes.color
+      for (let k = 0; k < position.count; k++) {
+        const x = position.getX(k),
+          y = position.getY(k),
+          z = position.getZ(k)
+        const lip = normal.getY(k)
+        const vein = sin(4.71 * y - x * 0.84 + 1.41 * sin(x + z * 0.52) + 1.43 * cos(z * 1.51))
+        const wash = field[(Math.floor(x * 12 + y) & 511) + 512 * (Math.floor(z * 11 + y * 9) & 511)]
+        // The exposed lip is sunlit, but the foot and inner walls of the
+        // fault are occluded by the far edge. Bake both into the vertices.
+        const depth = max(Math.abs(x), Math.abs(z)) - (distant ? 61 : 32)
+        const cavity = 1 - 0.87 * T.MathUtils.smoothstep(depth, 1.4, 6.2)
+        const shade = cavity * max(0.13, 0.87 + lip * 0.93 + wash * 0.99 + vein * 0.25)
+        const sky = T.MathUtils.smoothstep(y, 4, distant ? 20 : 13)
+        const sunward = max(0, lip - normal.getX(k) * 0.83)
+        const hot = cavity * sky * sunward ** 1.76 * (distant ? 1.62 : 0.82) * (0.95 + wash)
+        const oxide = max(0, wash * 2.7 + 0.19 * vein) * shade
+        rgb.setXYZ(
+          k,
+          tint.r * shade + hot + 0.081 * oxide,
+          tint.g * shade + hot * 0.31 + 0.022 * oxide,
+          tint.b * shade + hot * 0.093,
         )
+      }
     }
+    basalt(escarpment(field, true), stone, color(0x935b41), true)
+    basalt(escarpment(field, false), mineral, color(0x6b757a))
     const rim = new T.DirectionalLight(0xffb069, 0.92)
     rim.position.set(-16, 3, 1)
     scene.add(rim)
+    // Anchor the low western crusher and tall eastern headframe on
+    // opposite sides of the exposed seam, leaving the pit off axis.
+    const crusherX = (s: number) => (s < 0 ? -15.6 : 14.8)
+    const entryX = -6.35
     // Sagging power runs and bundled steam lines behind the perimeter wall.
     for (const s of [-1, 1]) {
       const truss = s < 0 ? -1 : -12
       for (let k = 0; k < 5; k++) {
         const pipe = k > 2
         const path = new T.CatmullRomCurve3([
-          new T.Vector3(8 * s, pipe ? 5.7 - k * 0.3 : (s < 0 ? 7 : 10) - k * 0.47, -24),
-          new T.Vector3(11 * s, pipe ? 5.4 - k * 0.3 : 9 - k * 0.63, -20.5),
+          new T.Vector3(crusherX(s), pipe ? 5.7 - k * 0.3 : (s < 0 ? 7 : 10) - k * 0.47, -24),
+          new T.Vector3(14 * s, pipe ? 5.4 - k * 0.3 : 9 - k * 0.63, -20.5),
           new T.Vector3(17 * s, pipe ? 5.4 - k * 0.3 : 7.8 - k * 0.59, truss - 6),
           new T.Vector3(17.4 * s, pipe ? 4.7 - k * 0.3 : 10 - k * 0.38, truss),
         ])
@@ -1126,8 +1259,8 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           metal,
         )
       }
-      const lamp = new T.PointLight(0xffb76c, 29, 10, 2)
-      lamp.position.set(s * 7, 5.7, -19)
+      const lamp = s < 0 ? new T.PointLight(0xffb76c, 36, 12, 2) : new T.PointLight(0x98dfff, 78, 13, 2)
+      lamp.position.set(s < 0 ? -10 : 6.35, 5.7, s < 0 ? -19 : -23.4)
       scene.add(lamp)
       for (let k = 0; k < 7; k++) {
         const steam = new T.Sprite(
@@ -1136,7 +1269,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         scene.add(steam)
         animated.push((t) => {
           const f = (t * 0.23 + k / 7) % 1
-          steam.position.set(8 * s + (s < 0 ? -1.25 : 0) + f * 6, (s < 0 ? 7 : 11) + f * 10, -24)
+          steam.position.set(crusherX(s) + f * 6, (s < 0 ? 7 : 11) + f * 10, -24)
           steam.material.rotation = sin(f * 3.4 + s)
           steam.material.opacity = 0.41 * (1 - f)
           steam.scale.setScalar(1.1 + f * 8)
@@ -1146,9 +1279,9 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     // Reflective inclusions follow the host rock instead of separate luminous crystals.
     for (const [x, z, h] of [
       [-5.4, 5, 3.6],
-      [6, 5, 2.5],
+      [9.8, -2.2, 3.55],
       [14, 1, 6],
-      [-14, -8, 7],
+      [-18.7, -7.6, 4.8],
       [-10, 12, 4],
       [14, 16, 3],
       [4, -10, 2],
@@ -1158,35 +1291,95 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       [20, 6, 4],
     ]) {
       const y = block(x, z, 2.9, h * 0.84, 2.6)
-      for (let j = 0; j < 13; j++) {
-        const a = j * 2.4
-        const u = x + cos(a) * j * 0.12,
-          v = z + sin(a) * j * 0.121
-        const s = j === 0 ? 1.37 : 0.26 + 0.61 * rand()
-        const prominence = x < 0 ? 0.78 + 0.24 * cos(4.7 * j + 0.83) : 0.92 + 0.16 * sin(6.86 * j - 1.47)
-        const length = (1 - j / 15) * h * (0.87 + 0.24 * rand()) * prominence
-        const near = Math.abs(x) < 8 && z > 0
-        const slab =
-          j < 4
-            ? outcrop(u, y - 0.18, v, s, length + 0.18, j === 0 && near)
-            : lode(u, y - 0.24, v, s, length + 0.19, s * 0.91, 6, 5, 0.31)
-        const uv = slab.attributes.uv
-        yard.add(slab, color(0x697274, 0.59 + 0.49 * rand()), j < 4 ? mineral : stone)
-        if (slab.userData.wrap) slab.setAttribute('uv', uv)
+      const near = Math.abs(x) < 8 && z > 0
+      basalt(outcrop(x, y - 0.34, z, 1.31, h * 0.84 + 0.34, near), mineral, color(0x78888a))
+      for (let j = 0; j < 6; j++) {
+        const a = j * 2.4 + x
+        const u = x + cos(a) * 0.96,
+          v = z + sin(a) * 0.83
+        const r = 0.36 + 0.22 * strata()
+        const length = (1 - j / 7) * h * (0.17 + 0.32 * strata())
+        const ledge = outcrop(u, height(u, v) - 0.39, v, r, length + 0.41, false)
+        basalt(ledge, j < 3 ? mineral : stone, color(0x727c81, 0.76 + 0.41 * strata()))
       }
-      // Flakes of broken basalt form an apron around exposed ore.
-      for (let j = 0; j < 22; j++) {
+      // Loose, partly buried clinker around each extrusion.
+      for (let j = 0; j < (near ? 54 : 9); j++) {
         const a = j * 2.39,
-          radius = 0.87 + strata() ** 2 * 1.39
+          radius = 1.04 + strata() ** 2 * 1.59
         const u = x + cos(a) * radius,
           v = z + sin(a) * radius
-        const b = 0.14 + strata() ** 2 * 0.76
-        yard.add(
-          lode(u, height(u, v) - 0.09, v, b * 1.4, b * (2.2 - radius * 0.77), b, 6, 2, 0.26),
-          color(0x696763, 0.53 + 0.59 * strata()),
-          stone,
-        )
+        const b = (0.11 + strata() ** 2 * 0.49) * (2.91 - radius) * 0.72
+        const g = new T.DodecahedronGeometry(b)
+          .rotateX(strata() * tau)
+          .scale(1.29, 0.45 + strata() * 0.27, 0.83)
+          .rotateY(a)
+          .translate(u, height(u, v) - 0.043, v)
+        yard.add(g, color(0x978c7a, 0.67 + 0.54 * strata()), stone)
       }
+    }
+    // Use the same measured footprints for the machinery and the
+    // collision boxes. Buried footings support the tanks on sloping ground.
+    for (const [x, z, w, h, d] of mineCover) {
+      const y = block(x, z, w, h, d)
+      const paint = x < 0 ? 0xab613b : 0x798a82
+      yard.box(x, y - 0.21, z, w, 0.89, d, ebony, metal)
+      if (d > w) {
+        for (const s of [-1, 1]) {
+          const v = z + d * s * 0.235
+          const r = d * 0.204
+          cylinders(x, y + h * 0.49, v, r, r, h * 0.93, 15, s > 0 ? paint : steel, metal)
+          for (const level of [0.32, 0.77, 0.95])
+            cylinders(x, y + h * level, v, r + 0.042, r + 0.042, 0.078, 15, ebony, metal)
+          cylinders(x, y + h, v, r * 0.74, r * 0.61, 0.09, 12, copper, metal)
+          for (const sign of [-1, 1]) box(x + sign * r, y + h * 0.51, v, 0.13, h, 0.12, steel)
+        }
+        continue
+      }
+      // Pressure lines with clamping rings, a control box and handwheel.
+      for (const s of [-1, 1]) {
+        const v = z + s * d * 0.22
+        for (const t of [0.37, 0.78]) {
+          const a = y + h * t,
+            r = h * 0.201
+          const pipe = (u: number, radius: number, len: number, color: number) =>
+            yard.add(
+              new T.CylinderGeometry(radius, radius, len, 11).rotateZ(PI / 2).translate(u, a, v),
+              color,
+              metal,
+            )
+          pipe(x, r, w * 0.98, t < 0.5 ? steel : paint)
+          for (const end of [-0.46, -0.22, 0.34, 0.46])
+            pipe(x + end * w, r + 0.041, 0.085, end === -0.22 ? copper : ebony)
+        }
+      }
+      for (const a of [-0.38, 0.27]) box(x + w * a, y + h * 0.5, z, 0.12, h, d, steel)
+      const u = x - w * 0.28,
+        v = z + d * 0.46
+      box(u, y + h * 0.63, v, 0.55, h * 0.65, 0.17, 0x856849)
+      box(u, y + h * 0.78, v + 0.1, 0.32, 0.087, 0.046, amber, workLight)
+      box(u + 0.13, y + h * 0.59, v + 0.1, 0.064, 0.073, 0.045, 0xff3610, workLight)
+      if (Math.abs(x) < 7) shine(u, y + h * 0.78, v + 0.14, color(0xff8f27, 0.38), 0.96, 0.82)
+      lights.push({ x: u, z: v, c: color(0xff7621, 0.095) })
+      yard.add(new T.TorusGeometry(0.21, 0.034, 5, 13).translate(x, y + h * 0.62, v), 0xbb4724, metal)
+      box(x, y + h * 0.62, v - 0.15, 0.12, 0.12, 0.36, ebony)
+      for (const dir of [-1, 1]) girder(x - 0.15, y + h * 0.62 - dir * 0.15, v, 0.3, dir * 0.3, 0.035, copper)
+    }
+    // A service cable leaves the western pressure skid and loops around
+    // the toe of the basalt flow, following the grade into the dirt.
+    for (const r of [0.045, 0.071]) {
+      const line = [
+        [-5.8, -2.4],
+        [-6.7, -0.3],
+        [-6.1, 2.1],
+        [-7.1, 4.7],
+        [-6.5, 6.4],
+        [-5.5, 6],
+      ]
+      const path = line.map(([u, v], j) => {
+        const x = u + r * 5 * cos(j * 1.3)
+        return new T.Vector3(x, height(x, v) + (j === 0 ? 0.41 : r * 0.57), v)
+      })
+      yard.add(new T.TubeGeometry(new T.CatmullRomCurve3(path), 31, r, 6), r < 0.06 ? copper : ebony, metal)
     }
     const steelwork = (x: number, z: number, h: number, w: number) => {
       for (const s of [-1, 1]) {
@@ -1211,7 +1404,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       for (const s of [-1, 1]) steelwork(x, z + s, h, 2.1)
       box(x, h - 1, z, 3, 1.8, 3, steel)
       for (let j = 0; j < 4; j++)
-        box(x - 1.13 + j * 0.75, h - 0.61, z + 1.5, 0.55, 0.29, 0.09, j === 2 ? ebony : amber, glow)
+        box(x - 1.13 + j * 0.75, h - 0.61, z + 1.5, 0.55, 0.29, 0.09, j === 2 ? ebony : amber, workLight)
       box(x, h - 1.8, z + 1.93, 3.44, 0.16, 1.67, steel)
       for (const dy of [0.82, 1.27]) box(x, h - dy, z + 2.63, 3.41, 0.07, 0.075, ebony)
       for (let j = 0; j < 6; j++) box(x - 1.65 + j * 0.66, h - 1.25, z + 2.63, 0.09, 1.03, 0.08, steel)
@@ -1219,7 +1412,10 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       for (let i = 0; i < 8; i++) {
         const u = x + dir * (i * 1.85 - 2)
         box(u, h - 0.23, z, 0.56, 0.21, 0.74, steel)
-        if (i % 3 === 1) box(u, h - 0.39, z, 0.29, 0.11, 0.29, amber, glow)
+        if (i % 3 === 1) {
+          box(u, h - 0.39, z, 0.38, 0.11, 0.31, amber, workLight)
+          shine(u, h - 0.43, z + 0.21, color(0xff982e, 0.57), 1.93, 1.51)
+        }
       }
       for (const dy of [h, h + 1.4]) box(x + dir * 4, dy, z, 15, 0.26, 1.72, steel)
       for (let i = 0; i < 15; i++) girder(x + dir * 4 - 7.5 + i, h, z + 0.83, 1, 1.4, 0.21, steel)
@@ -1231,7 +1427,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     }
     for (const s of [-1, 1]) {
       const mark = new Map([...yard.groups].map(([m, gs]) => [m, gs.length]))
-      const x = s * 8
+      const x = crusherX(s)
       const towerScale = s < 0 ? 0.48 : 0.77
       cylinders(x, 5, -25, 4.6, 3, 10, 8, steel, metal)
       for (const y of [8, 9.5, 12, 12.5]) {
@@ -1240,7 +1436,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       }
       cylinders(x, 10.7, -25, 3.2, 3.44, 2.75, 8, steel, metal)
       cylinders(x, 10.76, -25, 3.5, 3.46, 0.27, 12, 0x9b653f, glow)
-      shine(x + (s < 0 ? -1.25 : 0), 10.7 * towerScale, s < 0 ? -23.5 : -21.6, color(0xff7413, 0.32), 8, 2)
+      shine(x, 10.7 * towerScale, s < 0 ? -23.5 : -21.6, color(0xff7413, 0.32), 8, 2)
       for (let j = 0; j < 13; j++) {
         const a = (j - 6) * 0.25
         box(x + 3.53 * sin(a), 10.74, -25 + 3.53 * cos(a), 0.27, 2.59, 0.38, 0x584c3b, metal, a)
@@ -1263,21 +1459,22 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       for (const [m, parts] of yard.groups) {
         for (const g of parts.slice(mark.get(m) ?? 0)) {
           g.scale(1, towerScale, 1)
-          if (s < 0) g.translate(-1.25, 0, -1.9)
+          if (s < 0) g.translate(0, 0, -1.9)
         }
       }
+      const walkway = s < 0 ? entryX : 0
       // Thin catwalk and safety rails carry the eye along the cliff foot.
       for (let i = 0; i < 14; i++) {
-        const u = s * (4.5 + i * 1.15)
+        const u = walkway + s * (4.5 + i * 1.15)
         box(u, 4.36, -19.92, 0.077, 1.18, 0.086, steel)
         if (i % 3 === 0) box(u, 3.18, -20.18, 0.16, 1.78, 0.19, ebony)
       }
-      box(12 * s, 3.74, -20.41, 15.32, 0.15, 1.17, steel)
+      box(walkway + 12 * s, 3.74, -20.41, 15.32, 0.15, 1.17, steel)
       // Deck handrails around the ore crushers and a narrow service ladder.
       for (let j = 0; j < 20; j++) {
         const a = (tau * j) / 20
         box(
-          x + (s < 0 ? -1.25 : 0) + 4.26 * sin(a),
+          x + 4.26 * sin(a),
           towerScale * 12.7 + 0.46,
           -25 + (s < 0 ? -1.9 : 0) + 4.26 * cos(a),
           0.059,
@@ -1288,7 +1485,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         for (const dy of [0.47, 0.96]) {
           const edge = a + 0.157
           box(
-            x + (s < 0 ? -1.25 : 0) + 4.2 * sin(edge),
+            x + 4.2 * sin(edge),
             towerScale * 12.7 + dy,
             -25 + (s < 0 ? -1.9 : 0) + 4.2 * cos(edge),
             1.37,
@@ -1300,14 +1497,56 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           )
         }
       }
-      for (const u of [-0.31, 0.31]) box(5 * s + u, 5.32, -19.83, 0.056, 3.35, 0.064, steel)
-      for (let j = 0; j < 11; j++) box(5 * s, 3.78 + j * 0.3, -19.84, 0.61, 0.056, 0.065, 0xbb9e7c)
-      for (const y of [4.22, 4.88]) box(12 * s, y, -19.92, 15.1, 0.072, 0.07, 0xb49d79)
-      box(x * 2, 3, -26, 12, 6, 3, ebony)
-      box(x * 2, 6, -26, 12, 0.35, 3.4, steel)
+      for (const u of [-0.31, 0.31]) box(walkway + 5 * s + u, 5.32, -19.83, 0.056, 3.35, 0.064, steel)
+      for (let j = 0; j < 11; j++) box(walkway + 5 * s, 3.78 + j * 0.3, -19.84, 0.61, 0.056, 0.065, 0xbb9e7c)
+      for (const y of [4.22, 4.88]) box(walkway + 12 * s, y, -19.92, 15.1, 0.072, 0.07, 0xb49d79)
+      box(s * 17, 3, -26, 12, 6, 3, ebony)
+      box(s * 17, 6, -26, 12, 0.35, 3.4, steel)
+    }
+    // An undercut beneath the gantry. The exposed rock continues up
+    // from the footwall, folds under the lip and rolls back onto the roof.
+    // All of the cut stays behind the north movement boundary at z = -22.
+    const cut = new T.PlaneGeometry(16, 2, 55, 26)
+    const face = cut.attributes.position
+    for (let i = 0; i < face.count; i++) {
+      const x = 5.2 + face.getX(i)
+      const t = 0.5 + 0.5 * face.getY(i)
+      const joint = x + 0.57 * sin(5.1 * t + x * 0.79)
+      const cleft = Math.exp(-5 * Math.abs(sin(1.63 * joint + cos(x * 0.73))))
+      const grit = field[(Math.floor(joint * 25) & 511) + 512 * Math.floor(t * 365)]
+      const end = T.MathUtils.smoothstep(x, -2.8, 1.8) * (1 - T.MathUtils.smoothstep(x, 11.2, 13.2))
+      const brow = 3.6 + end * (10.16 - 0.27 * x + 0.77 * cos(x * 1.41) - 0.86 * cleft)
+      const y = 0.52 + t * brow + 0.29 * grit
+      const wall = y + 0.33 * x + sin(0.66 * x + t * 3.7) * 0.61
+      const folded = Math.tanh(2.21 * sin(wall * 2.59 + grit * 1.82))
+      const hollow = ((x - 5.2 + sin(y) * 0.27) / 4.3) ** 2 + ((y - 4.21) / 3.78) ** 2
+      const recess = 1 - T.MathUtils.smoothstep(hollow + grit * 0.37, 0.38, 1.17)
+      const z =
+        -24.26 +
+        0.48 * folded -
+        1.28 * cleft +
+        0.73 * sin(x * 2.2) +
+        0.56 * grit -
+        5.35 * recess -
+        7.23 * t ** 15 -
+        4.5 * (1 - end)
+      face.setXYZ(i, x, y, z)
+      cut.attributes.uv.setXY(i, x / 5.3, wall / 5.6)
+    }
+    cut.computeVertexNormals()
+    basalt(cut.toNonIndexed(), mineral, color(0x606e70))
+    for (const x of [3.4, 7.13]) {
+      box(x, 4.37, -25.8, 0.13, 4.54, 0.26, steel)
+      box(x, 6.39, -25.63, 0.68, 0.14, 0.12, 0xb1def5, workLight)
+      shine(x, 6.39, -25.51, color(0x9fdcff, 0.38), 2.9, 1.7)
+    }
+    box(5.24, 6.53, -25.87, 4.7, 0.19, 0.38, ebony)
+    for (const s of [-1, 1]) {
+      girder(5.24 + 1.85 * s, 5.1, -25.84, -1.12 * s, 1.43, 0.15, copper)
+      box(5.24 + 1.88 * s, 6.52, -26.84, 0.13, 0.14, 2.04, steel)
     }
     const portal = new Map([...yard.groups].map(([m, gs]) => [m, gs.length]))
-    box(0, 4, -26, 15, 8, 5, steel)
+    box(entryX, 4, -26, 10, 8, 5, steel)
     for (const sign of [-1, 1]) {
       for (let j = 0; j < 7; j++) {
         const x = sign * (11 + j * 1.95)
@@ -1316,31 +1555,32 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         box(x, 4.33, -24.04, 0.16, 0.12, 0.25, amber, glow)
       }
       for (let j = 0; j < 5; j++) {
-        const x = sign * 8 + (j - 2) * 1.28
+        const x = crusherX(sign) + (j - 2) * 1.28
         const z = -21.3 + 0.2 * (j - 2) ** 2
         box(x, 5.8, z, 0.21, 3, 0.32, steel)
         box(x, 6.3, z + 0.12, 0.12, 0.8, 0.26, 0xff5919, glow)
         if (sign > 0) box(x, 8.94, z, 0.21, 0.86, 0.21, 0xff8b47, glow)
       }
-      for (let j = 0; j < 5; j++) box(sign * 0.84, 2.36 + j * 0.73, -23.01, 0.55, 0.062, 0.12, 0xff5921, glow)
-      girder(0, 10, -24.61, sign * 4, -1.93, 0.2, ebony)
+      for (let j = 0; j < 5; j++)
+        box(entryX + sign * 0.84, 2.36 + j * 0.73, -23.01, 0.55, 0.062, 0.12, 0xff5921, glow)
+      girder(entryX, 10, -24.61, sign * 4, -1.93, 0.2, ebony)
     }
-    box(0, 9.97, -24.31, 1, 0.8, 1, steel)
-    box(0, 9.97, -23.7, 0.81, 0.23, 0.3, 0xff2711, glow)
-    shine(0, 7.37, -23.44, color(0xff1604, 0.93), 6, 1.8)
-    for (let i = 0; i < 11; i++) box(0, 2 + i * 0.45, -23.3, 6.1, 0.37, 0.48, ebony)
+    box(entryX, 9.97, -24.31, 1, 0.8, 1, steel)
+    box(entryX, 9.97, -23.7, 0.81, 0.23, 0.3, 0xff2711, glow)
+    shine(entryX, 7.37, -23.44, color(0xff1604, 0.93), 6, 1.8)
+    for (let i = 0; i < 11; i++) box(entryX, 2 + i * 0.45, -23.3, 6.1, 0.37, 0.48, ebony)
     for (const s of [-1, 1]) {
-      box(s * 3.4, 4, -23, 0.39, 6, 0.45, 0x8f6552, metal)
-      girder(s * 3, 7, -23, -s * 3, 1.3, 0.52, steel)
+      box(entryX + s * 3.4, 4, -23, 0.39, 6, 0.45, 0x8f6552, metal)
+      girder(entryX + s * 3, 7, -23, -s * 3, 1.3, 0.52, steel)
       for (let i = 0; i < 4; i++)
-        girder(s * (1 + i * 0.4), 7.2, -22.62, -s * 0.6, 0.34, 0.12, 0xbf733f, metal)
+        girder(entryX + s * (1 + i * 0.4), 7.2, -22.62, -s * 0.6, 0.34, 0.12, 0xbf733f, metal)
     }
     for (const [m, parts] of yard.groups) for (const g of parts.slice(portal.get(m) ?? 0)) g.scale(1, 0.74, 1)
   }
 
-  for (const [x, z, w, h, d] of [
-    [-4, -3, 3, 1.07, 1.25],
-    [5.8, 1.2, 2.8, 1.3, 1.35],
+  const tombCover = [
+    [-4.7, -2.8, 3.7, 1.18, 1.35],
+    [6.6, 1.8, 3.12, 1.3, 1.35],
     [-10, 8, 4, 1.28, 1.6],
     [12, 8, 4, 1, 1.4],
     [-18, 1, 2, 1.9, 3],
@@ -1352,9 +1592,14 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     [3, -8, 3, 1.6, 1.5],
     [-6, 18, 3, 1.44, 1.45],
     [13.6, 19, 4, 1.2, 1.4],
-  ]) {
+  ]
+  for (const [x, z, w, h, d] of cap ? plazaCover : mine ? [] : tombCover) {
     const y = block(x, z, w, h, d)
-    if (desert && x === 3) {
+    if (cap && z !== 1.2 && z !== 19 && z !== 7) {
+      plazaBarrier(yard, stone, blockMat, metal, x, y, z, w, h, d)
+      continue
+    }
+    if (desert && (x === 3 || x === -10 || x === 18)) {
       // Split lintel resting on a mound of scree at the foot of the tomb.
       const broken = splitBlock(w, h * 0.51, d, x + z, 0.29)
       yard.add(
@@ -1375,7 +1620,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
           stone,
         )
       }
-    } else if (desert && x > 0) {
+    } else if (desert && (x === 6.6 || x === 13 || x === -16)) {
       // Broken drum and half sunken cornice, with the original cover footprint.
       const axis = new T.CylinderGeometry(h * 0.53, h * 0.64, w, 12, 4)
         .rotateZ(Math.PI * 0.526)
@@ -1421,21 +1666,15 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       for (let i = -2; i <= 2; i++)
         girder(x + i * 0.35 - 0.18, y + 0.1, z + d * 0.5 + 0.05, 0.25, h * 0.53, 0.07, copper, stone)
     } else {
-      box(x, y + h * 0.5 - 0.28, z, w, h + 0.48, d, cap ? ivory : steel, cap ? blockMat : metal)
+      box(x, y + h * 0.5 - 0.28, z, w, h + 0.48, d, ivory, blockMat)
       for (const edge of [-1, 1]) {
         const v = z + edge * (d * 0.5 + 0.022)
-        if (mine) {
-          box(x, y + h * 0.43, v, w * 0.41, h * 0.55, 0.13, ebony)
-          for (let j = 0; j < 6; j++)
-            box(x, y + h * (0.25 + 0.064 * j), v + edge * 0.061, w * 0.31, 0.039, 0.07, steel)
-        } else {
-          for (let j = 0; j < 6; j++)
-            girder(x + w * (j - 3) * 0.11, y + 0.07, v, 0.25, h * 0.65, 0.09, j % 2 ? steel : ebony)
-        }
+        for (let j = 0; j < 6; j++)
+          girder(x + w * (j - 3) * 0.11, y + 0.07, v, 0.25, h * 0.65, 0.09, j % 2 ? steel : ebony)
       }
-      box(x, y + h - 0.26, z, w + 0.03, 0.12, d + 0.06, cap ? gold : ebony)
+      box(x, y + h - 0.26, z, w + 0.03, 0.12, d + 0.06, gold)
       for (const s of [-1, 1]) {
-        box(x + s * w * 0.44, y + h * 0.5, z, 0.15, h + 0.04, d + 0.13, cap ? gold : ebony)
+        box(x + s * w * 0.44, y + h * 0.5, z, 0.15, h + 0.04, d + 0.13, gold)
         box(x + s * w * 0.32, y + h * 0.52, z, 0.32, 0.07, d + 0.04, amber, glow)
       }
     }
@@ -1443,7 +1682,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
 
   // One instanced draw for scattered scree. Debris fans out from cover and
   // pulverized vehicle parts, with smaller chips reaching the center lanes.
-  const splinter = new T.OctahedronGeometry(0.625)
+  const splinter = mine ? new T.IcosahedronGeometry(0.625) : new T.OctahedronGeometry(0.625)
   const facets = splinter.attributes.position
   const faceColor = new T.BufferAttribute(new Float32Array(facets.count * 3), 3)
   for (let i = 0; i < facets.count; i++) {
@@ -1456,12 +1695,27 @@ export function makeArena(scene: T.Scene, planet: Planet) {
   }
   splinter.computeVertexNormals()
   splinter.setAttribute('color', faceColor)
-  const fragments = new T.InstancedMesh(splinter, rubbleMat, 875)
+  const fragments = new T.InstancedMesh(splinter, rubbleMat, mine ? 532 : 875)
   const pebble = new T.Object3D()
   for (let i = 0; i < fragments.count; i++) {
+    // Place flat spalls within the always-visible first set of instances.
+    // Only boot-height fragments reach the lane alongside the Viper.
+    if (cap && i < 110) {
+      const r = rand() ** 1.36
+      const u = -4.2 + r * 3.6 + (rand() - 0.5) * 1.74
+      const v = 10.74 + r * 4.18 + (rand() - 0.5) * 3.57
+      const size = 0.048 + rand() ** 3 * 0.43 * (1 - r * 0.69)
+      pebble.scale.set(size * 1.32, size * 0.49, size)
+      pebble.rotation.set(rand() * 0.36, tau * rand(), rand() * 0.26)
+      pebble.position.set(u, height(u, v) + 0.012, v)
+      pebble.updateMatrix()
+      fragments.setMatrixAt(i, pebble.matrix)
+      fragments.setColorAt(i, color(rand() < 0.45 ? 0x534335 : ivory, 0.67 + rand()))
+      continue
+    }
     const wall = cover[i % cover.length]
-    const grouped = i >= (desert ? 625 : 480)
-    const front = desert && i < 155
+    const grouped = i >= (desert ? 625 : mine ? 316 : 480)
+    const front = (desert || mine) && i < 155
     const spread = rand() - 0.5
     const x = front ? spread * 12 : grouped ? wall.x + spread * (wall.w + 3.3) : spread * 48
     const z = front
@@ -1470,7 +1724,17 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         ? wall.z + (rand() - 0.5) * (wall.d + 3.3)
         : rand() * 48 - 24
     const s = (0.033 + rand() ** 4 * (grouped ? 0.82 : 0.28)) * (x > 0 && x < 9 && z > 8 ? 0.34 : 1)
-    const tint = mine ? 0x594d45 : desert ? (rand() < 0.52 ? clay : sandstone) : rand() < 0.45 ? ivory : steel
+    const tint = mine
+      ? i % 4
+        ? 0x847266
+        : 0x747c80
+      : desert
+        ? rand() < 0.52
+          ? clay
+          : sandstone
+        : rand() < 0.45
+          ? ivory
+          : steel
     pebble.scale.set(s * (1 + rand() * 0.72), s * (0.29 + rand() * 0.37), s * 0.74)
     pebble.rotation.set(rand() * 0.49, rand() * tau, rand() * 0.49)
     pebble.position.set(x, height(x, z), z)
@@ -1487,7 +1751,15 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     const x = points.getX(i),
       z = points.getZ(i),
       r = hypot(x, z)
-    const y = height(x, z) + (r > 27 ? min(44, r - 27) * (0.09 + sin(x * 0.27 + cos(z * 0.24)) * 0.06) : 0)
+    // Outer sandbanks bury the lower courses outside the navigation area.
+    const bank =
+      desert && z < -23
+        ? T.MathUtils.smoothstep(Math.abs(x), 6, 19) *
+          T.MathUtils.smoothstep(-z, 23, 37) *
+          (3.33 + 1.96 * sin(x * 0.41 + z * 0.17) + 1.64 * cos(z * 0.66 + x * 0.23))
+        : 0
+    const y =
+      height(x, z) + bank + (r > 27 ? min(44, r - 27) * (0.09 + sin(x * 0.27 + cos(z * 0.24)) * 0.06) : 0)
     points.setY(i, y)
     let ao = 1
     for (const b of cover) {
@@ -1495,7 +1767,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
       ao = min(ao, 0.14 + 0.86 * T.MathUtils.smoothstep(d, 0, 1.7))
     }
     const c = color(
-      cap ? 0x5e595a : desert ? 0xc69f71 : 0x5f6568,
+      cap ? 0x888180 : desert ? 0xc69f71 : 0x5f6568,
       ao * (0.97 + 0.16 * cos(x + sin(z * 0.67)) + 0.09 * sin(x * 4 + z)),
     )
     for (const l of lights) {
@@ -1506,7 +1778,9 @@ export function makeArena(scene: T.Scene, planet: Planet) {
     }
     if (cap) {
       const wear = field[(Math.floor(x * 6.1) & 511) + 512 * (Math.floor(z * 7.1) & 511)]
-      c.multiplyScalar(0.86 + wear * 1.03)
+      // Soot blown across the checkerboard along the two burning wrecks.
+      const blast = min(hypot((x - 5.3) * 0.68, z - 3), hypot(x + 6, (z - 4) * 0.58))
+      c.multiplyScalar((0.94 + wear * 1.51) * (0.47 + 0.53 * T.MathUtils.smoothstep(blast + wear * 4, 1, 5)))
       const d = max(Math.abs(x + 6.1) - 2.27, Math.abs(z - 4) - 1.48)
       c.multiplyScalar(0.08 + 0.92 * T.MathUtils.smoothstep(d, 0, 1.6))
     }
@@ -1551,7 +1825,7 @@ export function makeArena(scene: T.Scene, planet: Planet) {
         const x = position.getX(i),
           y = position.getY(i),
           z = position.getZ(i)
-        let dark = 0.28 + 0.72 * T.MathUtils.smoothstep(y - height(x, z), 0, desert ? 1.78 : 2.7)
+        let dark = 0.28 + 0.72 * T.MathUtils.smoothstep(y - height(x, z), 0, desert ? 1.25 : 2.7)
         if (desert && z < -35 && normal.getX(i) > 0.15) dark *= 0.48
         color.setXYZ(i, color.getX(i) * dark, color.getY(i) * dark, color.getZ(i) * dark)
       }
@@ -1560,6 +1834,8 @@ export function makeArena(scene: T.Scene, planet: Planet) {
   const world = yard.finish()
   for (const m of world.children) {
     if ((m as T.Mesh).material === shipMetal) (m as T.Mesh).material = metal
+    // Draw the wet or mineral ground behind opaque cover, before the sky.
+    if ((m as T.Mesh).material === land) m.renderOrder = 5
     m.castShadow = (m as T.Mesh).material !== land
     m.receiveShadow = true
   }
