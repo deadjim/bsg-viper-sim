@@ -1,3 +1,4 @@
+#pickerSheet,
 #surface {
   --a: #ffcd75;
   --b: #8dfaff;
@@ -141,7 +142,7 @@
 #orders p,
 #report p {
   font:
-    600 clamp(16px, 2vw, 19px)/1.45 Barlow,
+    600 clamp(16px, 2vw, 19px) / 1.45 Barlow,
     sans-serif;
   margin: 0;
   color: #e1edfd;
@@ -204,12 +205,6 @@
     height: 44px;
     font-size: 13px;
   }
-}
-#field {
-  display: block;
-}
-.film #field {
-  filter: sepia(0.35) contrast(1.18) saturate(0.84);
 }
 .film #overlay:before {
   content: '';
@@ -332,7 +327,8 @@
   color: var(--b);
 }
 #mag {
-  right: 3%;
+  left: calc(3% + clamp(142px, 13vw, 215px) + 22px);
+  width: max-content;
   bottom: 5%;
   min-width: 217px;
 }
@@ -342,8 +338,7 @@
   margin: 7px 0;
   color: var(--a);
 }
-#toast,
-#dropInfo {
+#toast {
   left: 50%;
   bottom: 17%;
   transform: translateX(-50%);
@@ -355,11 +350,7 @@
   padding: 7px 13px;
   color: var(--a);
 }
-#dropInfo {
-  width: max-content;
-  max-width: 95vw;
-  bottom: 12%;
-}
+
 #surface #radar {
   position: absolute;
   inset: auto auto 5% 3%;
@@ -546,8 +537,8 @@
     bottom: calc(var(--safeB) + 153px);
   }
   [data-mobile] #surface #radar {
-    bottom: calc(var(--safeB) + 210px);
-    width: 89px;
+    bottom: calc(var(--safeB) + 205px);
+    width: 74px;
   }
   [data-mobile] #toast {
     bottom: 39%;
@@ -570,22 +561,6 @@
   }
 }
 
-#mag {
-  right: auto;
-  left: calc(3% + clamp(142px, 13vw, 215px) + 22px);
-  width: max-content;
-}
-[data-mobile] #mag {
-  right: auto;
-  width: max-content;
-}
-@media (orientation: portrait) {
-  [data-mobile] #surface #radar {
-    width: 74px;
-    bottom: calc(var(--safeB) + 205px);
-  }
-}
-
 @media (max-width: 375px) and (orientation: portrait) {
   #triggers {
     width: 164px;
@@ -600,6 +575,242 @@
     max-width: 45%;
   }
 }
+
+/* One projection surface for the entire sortie. The ground interface sits
+   above the flight canvas and takes ownership of touch and pointer events. */
+body[data-surface] :is(header, #deck, #shade, #menu) {
+  display: none !important;
+}
+body[data-surface] :is(#hud, #view) {
+  height: 100%;
+}
+#surface,
 #field {
-  background: radial-gradient(ellipse at 50% 80%, #8f4431, #1d1a28 25%, #070914 75%);
+  background: transparent;
+}
+#surface,
+#pickerSheet {
+  z-index: 5;
+}
+#field {
+  position: absolute;
+  inset: 0;
+}
+#view.vintage {
+  filter: sepia(0.29) contrast(1.13) saturate(0.82);
+}
+#surface :is(#board, #extract, #assist, #lift, #guidance, #drift, #thrust, #gate) {
+  position: absolute;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 2;
+  text-align: center;
+  width: max-content;
+  text-transform: uppercase;
+  font: 500 14px/1.45 var(--mono);
+  letter-spacing: 0.07em;
+  color: #fff5dd;
+  text-shadow: 0 1px 3px black;
+}
+#surface :is(#board, #extract, #assist, #lift, #guidance, #thrust button) {
+  border: 1px solid #ffe1aa80;
+  background: #08101cef;
+  border-radius: 6px;
+  padding: 8px 16px;
+  box-shadow: 0 4px 14px #0006;
+}
+#surface :is(#board, #assist, #lift, #thrust button) {
+  pointer-events: auto;
+  color: #ffcf85;
+  font-weight: bold;
+  min-height: 46px;
+  background: linear-gradient(#30291e, #100e0b);
+  border-color: #ffca72;
+}
+#surface #report {
+  z-index: 5;
+}
+#surface #extract,
+#surface #board {
+  bottom: 5%;
+}
+#surface #extract {
+  pointer-events: none;
+  color: #adf4ff;
+  background: #071727a8;
+  border-color: #80f3ff50;
+}
+#surface #guidance {
+  top: var(--safeT);
+  pointer-events: none;
+}
+#guidance strong {
+  color: var(--gold);
+}
+#guidance small {
+  display: block;
+  color: #b3f1ff;
+  font-size: 13px;
+}
+#surface #gate {
+  color: white;
+  font-size: 44px;
+  line-height: 0.9;
+  transform: translate(-50%, -50%);
+  text-shadow:
+    0 1px 4px #000,
+    0 0 9px #070a0d;
+  pointer-events: none;
+}
+#gate b {
+  display: block;
+  font: 700 13px var(--mono);
+  letter-spacing: 0.16em;
+}
+#surface #assist,
+#surface #lift {
+  bottom: calc(var(--safeB) + 3%);
+}
+#surface #lift {
+  color: #291906;
+  background: linear-gradient(#ffd993, #ed992e);
+  text-shadow: none;
+}
+#surface #drift {
+  width: 125px;
+  height: 125px;
+  border-radius: 50%;
+  background: #060f18aa;
+  border: 2px solid var(--a);
+  left: var(--safeL);
+  bottom: var(--safeB);
+  transform: none;
+  display: grid;
+  place-items: center;
+}
+#drift i {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: #97612d;
+  border: 1px solid #ffc365;
+}
+#drift span {
+  position: absolute;
+  font-size: 11px;
+  pointer-events: none;
+}
+#drift b {
+  position: absolute;
+  left: 10px;
+  font: 600 20px var(--mono);
+  pointer-events: none;
+}
+#drift b:last-child {
+  left: auto;
+  right: 10px;
+}
+#surface #thrust {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  left: auto;
+  right: var(--safeR);
+  bottom: var(--safeB);
+  transform: none;
+}
+#thrust button {
+  height: 56px;
+  font: 500 13px var(--mono);
+}
+#surface #thrust button:active {
+  background: #a76517;
+}
+[data-mobile] #surface :is(#assist, #lift, #guidance, #board, #extract) {
+  font-size: 12px;
+  letter-spacing: 0.03em;
+  padding: 6px 10px;
+}
+@media (orientation: landscape) {
+  [data-mobile] #surface :is(#board, #extract) {
+    left: 53%;
+    bottom: var(--safeB);
+  }
+  [data-mobile] #surface #drift {
+    width: 111px;
+    height: 111px;
+    bottom: 32%;
+  }
+  [data-mobile] #surface #guidance {
+    font-size: clamp(11px, 1.67vw, 14px);
+  }
+}
+@media (orientation: portrait) {
+  [data-mobile] #surface :is(#board, #extract) {
+    bottom: calc(var(--safeB) + 152px);
+    left: calc(var(--safeL) + 136px);
+    width: 70px;
+    line-height: 1.25;
+    padding-inline: 5px;
+    white-space: normal;
+    transform: none;
+    right: auto;
+  }
+  [data-mobile] #surface #assist {
+    bottom: calc(var(--safeB) + 145px);
+  }
+}
+#actions #launch {
+  font-size: clamp(14px, 1.48em, 20px);
+  letter-spacing: 0.045em;
+}
+html[data-mobile] #actions #launch {
+  font-size: clamp(11px, 3.24vh, 14px);
+  letter-spacing: 0.015em;
+}
+html[data-mobile] #actions #launch svg {
+  display: none;
+}
+#surface #gate svg {
+  display: block;
+  width: 39px;
+  height: 39px;
+  fill: #0a222939;
+  stroke: #fff4cb;
+  stroke-width: 2;
+  filter: drop-shadow(0 1px 2px #000);
+}
+#surface #assist {
+  top: var(--safeT);
+  bottom: auto;
+  right: var(--safeR);
+  left: auto;
+  transform: none;
+}
+@media (orientation: portrait) {
+  [data-mobile] #surface #assist {
+    top: calc(var(--safeT) + 64px);
+  }
+  [data-mobile]
+    body:is([data-surface='plasma'], [data-surface='entry'], [data-surface='landing'])
+    :is(#hud, #view) {
+    height: calc(100% - 164px);
+  }
+  [data-mobile] body:is([data-surface='entry'], [data-surface='landing']) #surface > div:first-child {
+    position: absolute;
+    inset: 0 0 164px;
+  }
+  [data-mobile] #surface :is(#drift, #thrust) {
+    bottom: calc(var(--safeB) - 147px);
+  }
+  [data-mobile] body:is([data-surface='entry'], [data-surface='landing']) #surface #assist {
+    top: auto;
+    bottom: -104px;
+    left: 53%;
+    right: auto;
+    transform: translateX(-50%);
+  }
+  [data-mobile] body:is([data-surface='entry'], [data-surface='landing']) {
+    background: linear-gradient(#59636e, #151b23 3px, #080f15) bottom / 100% 164px no-repeat;
+  }
 }

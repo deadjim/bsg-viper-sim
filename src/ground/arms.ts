@@ -2,41 +2,38 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js'
 
-// Weapon local space is millimetres, origin over the grip, looking down -Z.
-// Fine brushed wear projected onto the broad face of each part.
-function wornFinish() {
-  const canvas = document.createElement('canvas')
-  canvas.width = canvas.height = 512
-  const c = canvas.getContext('2d')!
-  c.fillStyle = '#fff'
-  c.fillRect(0, 0, 512, 512)
-  let seed = 185
-  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296
-  for (let k = 0; k < 24500; k++) {
-    c.fillStyle = k % 6 ? '#120d0915' : '#3d211a2e'
-    c.fillRect(random() * 512, random() * 512, 1 + random() * 18, 1)
-  }
-  const tex = new T.CanvasTexture(canvas)
-  tex.wrapS = tex.wrapT = T.RepeatWrapping
-  tex.anisotropy = 4
-  return tex
+import { wear } from './finishes'
+import type { Planet } from './brief'
+
+// Weapon local space is millimetres. Give the rub-through along machined
+// corners and the burnished sides the same coordinate scale on every part.
+const steel = (color: number, metalness = 0.74, roughness = 0.32) => {
+  const mat = new T.MeshStandardMaterial({
+    color,
+    metalness,
+    roughness: Math.min(1, roughness * 2),
+    vertexColors: true,
+    map: wear.steel,
+    bumpMap: wear.relief,
+    roughnessMap: wear.relief,
+    bumpScale: metalness > 0.45 ? 0.148 : 0.28,
+  })
+  mat.userData.cached = true
+  return mat
 }
-const map = wornFinish()
-const steel = (color: number, metalness = 0.74, roughness = 0.32) =>
-  new T.MeshStandardMaterial({ color, metalness, roughness, map })
-const carbon = steel(0x15191e, 0.36, 0.56),
-  gunmetal = steel(0x373c43),
-  blued = steel(0x252933, 0.8, 0.22),
+const carbon = steel(0x1c1c1e, 0.36, 0.56),
+  gunmetal = steel(0x44464a),
+  blued = steel(0x30343a, 0.8, 0.22),
   edge = steel(0x81868c),
   silver = steel(0xd5dae1, 0.93, 0.18),
-  walnut = steel(0x943814, 0.08),
+  walnut = steel(0x75371b, 0.08),
   brass = steel(0xd99547, 0.85, 0.25),
   ceramic = steel(0xc3b493, 0.35),
-  enamel = steel(0xa52212, 0.36),
+  enamel = steel(0x8e2719, 0.36),
   glove = steel(0x38241b, 0.05, 0.53),
-  leather = steel(0x533523, 0.12, 0.47),
+  leather = steel(0x482d20, 0.12, 0.47),
   lamp = new T.MeshBasicMaterial({ color: 0xc43117 }),
-  white = new T.MeshBasicMaterial({ color: 0xe3faff })
+  white = new T.MeshBasicMaterial({ color: 0xd5d8c1 })
 
 // Batch the fasteners, trim, vents and furniture by finish.
 class Workshop {
@@ -48,11 +45,32 @@ class Workshop {
     const p = geo.attributes.position,
       n = geo.attributes.normal,
       uv = geo.attributes.uv
-    for (let i = 0; i < p.count; i++) {
-      const u = Math.abs(n.getZ(i)) > 0.72 ? p.getX(i) : p.getZ(i)
-      const v = Math.abs(n.getY(i)) > 0.72 ? p.getX(i) : p.getY(i)
-      uv.setXY(i, u * 0.006, v * 0.006)
+    const color = new Float32Array(p.count * 3)
+    const painted = mat instanceof T.MeshStandardMaterial && mat.metalness > 0.35
+    const base = mat instanceof T.MeshStandardMaterial ? mat.color.r : 1
+    const dx = new T.Vector3(),
+      dy = new T.Vector3(),
+      origin = new T.Vector3()
+    for (let j = 0; j < p.count; j += 3) {
+      origin.fromBufferAttribute(p, j)
+      dx.fromBufferAttribute(p, j + 1).sub(origin)
+      dy.fromBufferAttribute(p, j + 2).sub(origin)
+      const face = dx.cross(dy).normalize()
+      // Project per triangle, avoiding stretched diagonal UVs at bevels.
+      const side = Math.abs(face.x),
+        top = Math.abs(face.y),
+        front = Math.abs(face.z)
+      for (let i = j; i < j + 3; i++) {
+        const u = front > side && front > top ? p.getX(i) : p.getZ(i)
+        const v = top > side && top > front ? p.getX(i) : p.getY(i)
+        uv.setXY(i, u * 0.0054, v * 0.0054)
+        const bevel = 1 - Math.max(Math.abs(n.getX(i)), Math.abs(n.getY(i)), Math.abs(n.getZ(i)))
+        const polish = painted ? Math.min(1, bevel * 3.3) * Math.min(2.5, 0.059 / base) : 0
+        const brightness = 0.96 + 0.16 * n.getY(i) + polish
+        color.fill(brightness, 3 * i, 3 * i + 3)
+      }
     }
+    geo.setAttribute('color', new T.BufferAttribute(color, 3))
     if (!this.batches.has(mat)) this.batches.set(mat, [])
     this.batches.get(mat)!.push(geo)
   }
@@ -132,9 +150,15 @@ function warrior(b: Workshop, long: boolean) {
   b.box(leather, -46, -37, -270, 43, 80, 102, 18, 0.1)
   b.box(leather, -52, -12, -267, 34, 33, 95, 15, -0.2, -0.07)
   for (let i = 0; i < 4; i++) b.box(glove, 35, -37, -304 + 22 * i, 32, 88, 23, 11)
-  b.box(carbon, -186, -192, -133, 106, 119, 476, 36, 0.51, -0.83)
-  for (let i = 0; i < 5; i++)
-    b.box(i === 1 ? brass : leather, -68 - 10 * i, -92 - 10 * i, -240 + 10 * i, 111, 120, 12, 5, 0.51, -0.83)
+  // Taper the sleeve into a round, stitched gauntlet cuff.
+  const sleeve = new T.CylinderGeometry(75, 55, 470, 24).rotateX(Math.PI / 2)
+  b.add(carbon, sleeve, -186, -192, -133, 0.51, -0.83)
+  for (let i = 0; i < 5; i++) {
+    const band = new T.CylinderGeometry(64, 63, 16, 24).rotateX(Math.PI / 2)
+    b.add(leather, band, -68 - 10 * i, -92 - 8 * i, -240 + 10 * i, 0.51, -0.83)
+    const seam = new T.TorusGeometry(64, i === 1 ? 3 : 1.9, 6, 28)
+    b.add(i === 1 ? brass : glove, seam, -68 - 10 * i, -92 - 8 * i, -240 + 10 * i, 0.51, -0.83)
+  }
 }
 
 function handle(b: Workshop) {
@@ -225,11 +249,11 @@ function colonial(b: Workshop, readout: T.Material, long: boolean) {
     for (let i = 0; i < 4; i++) b.box(gunmetal, s * 35, 3, 19 - i * 6, 3, 27, 3, 1, 0.1)
     b.pipe(edge, s * 33, 12, 30, 3, 3, 'x', 8)
     b.pipe(carbon, s * 35, 12, 30, 1.7, 1, 'x', 6)
-    for (let i = 0; i < 2; i++) b.pipe(i ? lamp : brass, s * 35, -4 + 12 * i, -10, 4, 4, 'x')
+    for (let i = 0; i < 2; i++) b.pipe(i ? enamel : brass, s * 33, -4 + 12 * i, -10, 3.8, 4, 'x')
     b.box(steelPlate, s * 25, 1, -65, 9, 46, 36, 3)
     b.box(carbon, s * 30, 1, -65, 3, 37, 26, 1)
     for (let i = 0; i < 5; i++) b.box(gunmetal, s * 32, 2, -74 + i * 5, 2, 30, 2, 1)
-    for (const y of [17, -15]) b.box(lamp, s * 32, y, -82, 4, 7, 7, 1)
+    for (const y of [17, -15]) b.box(enamel, s * 29, y, -80, 4, 6, 6, 1)
     b.box(blued, s * 17, 27, -5, 11, 9, 109, 2, 0.069)
     b.box(edge, s * 21, 30, -7, 2, 2, 98, 0.5, 0.069)
   }
@@ -248,6 +272,10 @@ function colonial(b: Workshop, readout: T.Material, long: boolean) {
   b.box(gunmetal, 0, 5, 66, 44, 34, 12, 3, -0.32)
   b.box(carbon, 0, -5, 75, 36, 13, 5, 1, -0.32)
   for (let i = 0; i < 4; i++) b.box(gunmetal, 0, -1 - i * 3, 77 + i, 33, 1.5, 2, 0.4, -0.32)
+  for (const side of [-1, 1]) {
+    b.pipe(edge, side * 16, 17, 70, 2.4, 4, 'z', 12)
+    b.box(blued, side * 16, 17, 72, 3, 0.86, 1, 0, 0, 0, 0.42)
+  }
   b.box(carbon, 0, 8, 72, 35, 13, 5, 1, -0.32)
   for (const s of [-1, 1]) b.box(white, s * 7, 8, 75, 10, 5, 2, 1, -0.32)
   b.box(edge, 0, 27, -190, 4, 4, 21, 1)
@@ -362,6 +390,9 @@ export function makePickupRifle() {
     const b = new Workshop()
     cylon(b)
     const mesh = b.finish()
+    mesh.traverse((o) => {
+      if (o instanceof T.Mesh) o.geometry.userData.cached = true
+    })
     mesh.scale.setScalar(0.00126)
     mesh.position.z = 0.26
     pickup = new T.Group()
@@ -403,30 +434,56 @@ function flare(color: number) {
   )
 }
 
-export function createArms() {
+// Keep the three immutable receivers and gauntlets between sorties.
+// Each instance supplies its own heat lamp and moving muzzle.
+const templates: T.Group[] = []
+const referenceLamp = new T.MeshBasicMaterial()
+function weaponModel(i: number, charge: T.Material) {
+  if (!templates[i]) {
+    const b = new Workshop()
+    warrior(b, i > 0)
+    if (i === 2) cylon(b)
+    else colonial(b, referenceLamp, i === 1)
+    templates[i] = b.finish()
+  }
+  const gun = templates[i].clone()
+  for (const child of gun.children)
+    if (child instanceof T.Mesh) {
+      child.geometry.userData.cached = true
+      if (child.material === referenceLamp) child.material = charge
+    }
+  return gun
+}
+
+export function createArms(planet: Planet = 'caprica') {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(53, 1, 10, 2100)
-  const key = new T.DirectionalLight(0xffdfbb, 3.1),
-    rim = new T.DirectionalLight(0xaccdff, 2.5)
+  const desert = planet === 'kobol',
+    mine = planet === 'carillon'
+  const key = new T.DirectionalLight(desert ? 0xffd296 : mine ? 0xffb887 : 0xff843e, desert ? 4.8 : 2.65),
+    rim = new T.DirectionalLight(desert ? 0xffecbd : mine ? 0x97a0ac : 0x9eb8f2, desert ? 2.8 : 3.8)
   key.position.set(-1, 2, 1)
   rim.position.set(1, 2, -3)
-  scene.add(key, rim, new T.HemisphereLight(0xdef1ff, 0xffab62, 1.05))
+  const bounce = new T.DirectionalLight(desert ? 0xe6aa69 : mine ? 0xb99575 : 0xff7828, desert ? 2.8 : 1.41)
+  bounce.position.set(-0.64, -0.44, 1)
+  scene.add(
+    key,
+    rim,
+    bounce,
+    new T.HemisphereLight(desert ? 0xffe9bd : 0xbec9e4, mine ? 0x855a3d : 0xff9540, desert ? 1.72 : 0.85),
+  )
   const shotLight = new T.PointLight(0xffac46, 0, 450)
   const glow = flare(0xff9933),
     spark = flare(0xffffff)
   const charge = new T.MeshBasicMaterial({ color: 0x8ee9ff })
   const guns = [0, 1, 2].map((i) => {
-    const b = new Workshop()
-    warrior(b, i > 0)
-    if (i === 2) cylon(b)
-    else colonial(b, charge, i === 1)
-    const gun = b.finish()
+    const gun = weaponModel(i, charge)
     scene.add(gun)
     return gun
   })
   const muzzle = new T.Group()
   muzzle.add(shotLight, glow, spark)
-  const cool = new T.Color(0x66bbcf),
+  const cool = new T.Color(0x8eadac),
     hot = new T.Color(0xff3418)
   const update = (
     aspect: number,
@@ -440,6 +497,14 @@ export function createArms() {
     throwing: number,
     mobile: boolean,
   ) => {
+    if (planet === 'caprica') {
+      const shimmer = 0.54 * Math.sin(10 * time) + 0.28 * Math.cos(23 * time)
+      key.intensity = 2.66 + shimmer
+      bounce.intensity = 1.57 + 0.8 * shimmer
+    }
+    // The receiver catches the local key as the player changes aim.
+    key.position.x = -1 + 0.36 * swayX
+    rim.position.y = 2 - 0.34 * swayY
     const portrait = aspect < 1,
       long = weapon !== 0
     camera.aspect = aspect
@@ -469,7 +534,13 @@ export function createArms() {
     const z = long ? -430 : -389
     gun.position.set(
       (portrait ? 59 : mobile ? x * 0.87 : x) + walk * 9 * Math.sin(time * 9) + drift - 16 * swayX,
-      y + drift + walk * 6 * Math.sin(time * 18) - 6 * swayY - 85 * lower - (mobile ? 7 : 0) - (portrait ? 56 : 0),
+      y +
+        drift +
+        walk * 6 * Math.sin(time * 18) -
+        6 * swayY -
+        85 * lower -
+        (mobile ? 7 : 0) -
+        (portrait ? 56 : 0),
       z + 29 * recoil - (portrait ? 100 : 0),
     )
     gun.rotation.set(

@@ -1,3 +1,4 @@
+import type { Planet } from './ground/brief'
 import * as T from 'three'
 import { mobile } from './mobileViewport'
 import type { Controls, State } from './shared'
@@ -373,23 +374,46 @@ export class Cockpit {
     warm.width = w
     warm.height = h
     const tint = warm.getContext('2d', { willReadFrequently: true })!
-    tint.drawImage(base, 0, 0)
-    tint.globalCompositeOperation = 'source-atop'
-    tint.fillStyle = 'rgba(191,114,42,.085)'
-    tint.fillRect(0, 0, w, h)
-    return { base, warm, handles, instruments, project }
+    return { base, warm, tint, handles, instruments, project, lighting:'' }
   }
 
-  overlay(renderer: T.WebGLRenderer, scene: T.Scene, lowDetail: boolean, film: boolean) {
+  overlay(renderer: T.WebGLRenderer, scene: T.Scene, lowDetail: boolean, film: boolean, world?:Planet) {
     const c = this.hud
     this.root.visible = !this.chasing && !lowDetail
     if (!lowDetail || this.chasing) return
     if (this.cached?.base.width !== c.canvas.width || this.cached.base.height !== c.canvas.height)
       this.cached = this.bake(renderer, scene)
-    const { base, warm, handles, instruments, project } = this.cached
+    const { base, warm, tint, handles, instruments, project } = this.cached
+    // Light the cowling and canopy from the local sky and reflected ground.
+    // Camera plates are reused until the lighting or the viewport changes.
+    const lighting=(world || 'orbit')+(film?'film':'')
+    if ((film || world) && lighting!==this.cached.lighting) {
+      this.cached.lighting=lighting
+      tint.globalCompositeOperation='copy'
+      tint.drawImage(base,0,0)
+      tint.globalCompositeOperation='source-atop'
+      if (world) {
+        const palette={
+          caprica:['#7089aa42','#1923314d','#ff7c382d'],
+          kobol:['#fff4df54','#ebb26649','#dd81392b'],
+          carillon:['#52384f73','#160e1c77','#c9512b30']
+        }[world]
+        const reflected=tint.createLinearGradient(0,0,0,base.height)
+        reflected.addColorStop(0,palette[0])
+        reflected.addColorStop(.46,palette[1])
+        reflected.addColorStop(.72,palette[2])
+        reflected.addColorStop(1,'#150e1103')
+        tint.fillStyle=reflected
+        tint.fillRect(0,0,base.width,base.height)
+      }
+      if(film) {
+        tint.fillStyle='rgba(191,114,42,.085)'
+        tint.fillRect(0,0,base.width,base.height)
+      }
+    }
     c.save()
     c.resetTransform()
-    c.drawImage(film ? warm : base, 0, 0)
+    c.drawImage(film || world ? warm : base, 0, 0)
     for (const { display, x, y, w, h } of instruments) c.drawImage(display, x, y, w, h)
     this.root.updateMatrixWorld(true)
     for (const { sprite, obj, hw, ht } of handles) {
@@ -415,13 +439,17 @@ export class Cockpit {
     this.frame.scale.x = this.camera.aspect / 1.6
     // Retain the three primary instruments across a narrow portrait canopy.
     const size = Math.min(1, this.camera.aspect / (mobile ? 0.78 : 1.45))
+    // Keep the crown fixed and bring the feet of the bows down to the
+    // scaled coaming when the flight deck is narrow.
+    this.frame.scale.y = 1 + (1 - size) * .33
+    this.frame.position.y = (1 - this.frame.scale.y) * 422
     this.panel.scale.set(size, size, 1)
     this.panel.position.y = (size - 1) * 450
     // Match the lower end of the taper to the crash pad on narrow displays.
     this.nose.scale.set(size, size, 1)
     this.nose.position.y = this.panel.position.y * 1.7
     const { stick, throttle } = this.handles
-    const smooth = (a: number, b: number) => T.MathUtils.damp(a, b, 13, dt)
+    const smooth = (a: number, b: number) => T.MathUtils.damp(a, b, 13, dt<0 ? 1 : dt)
     stick.position.set(
       smooth(stick.position.x, -27 * input.roll - 19 * input.yaw),
       -374 + smooth(stick.position.y + 374, -7 * input.pitch),
@@ -430,7 +458,7 @@ export class Cockpit {
     stick.rotation.z = smooth(stick.rotation.z, input.roll * 0.17 + input.yaw * 0.12)
     stick.rotation.x = smooth(stick.rotation.x, input.pitch * 0.18)
     throttle.position.set(-611, -360 + s.throttle * 71, 56)
-    if (s.time >= this.nextRefresh) {
+    if (dt < 0 || s.time >= this.nextRefresh) {
       this.nextRefresh = s.time + 1 / 24
       this.displays.forEach((render) => render(s))
     }

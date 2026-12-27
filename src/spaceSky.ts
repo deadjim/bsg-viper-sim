@@ -159,7 +159,7 @@ function moon() {
   })
   const obj = new T.Mesh(new T.PlaneGeometry(2750, 2750), mat)
   obj.renderOrder = -8
-  obj.position.set(0.60, 0.25, -1).setLength(9000)
+  obj.position.set(-1, 0.23, 0.65).setLength(9000)
   obj.lookAt(0, 0, 0)
   return obj
 }

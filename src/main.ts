@@ -1,3 +1,10 @@
+import { Orbit } from './orbit'
+import { picker } from './ground/start'
+import { play, prepare } from './ground/play'
+import { Radio } from './ground/radio'
+import { fronts, type Planet } from './ground/brief'
+import { atmosphere } from './ground/approach'
+import type { CockpitView } from './ground/view'
 import { measureViewport, mobile, viewHeight } from './mobileViewport'
 import { MobileUI } from './mobile'
 import * as T from 'three'
@@ -58,6 +65,115 @@ const flight: Flight = new Flight((event, pos) => {
 const s = flight.state
 const ui = mobile ? new MobileUI(flight, sound) : new UI(canvas, flight, sound)
 
+const params = new URLSearchParams(location.search)
+const radio = new Radio()
+const completed = new Set<Planet>()
+// A transit owns the controls between the orbital and local coordinate
+// systems. New destinations can hand off here without changing Flight.
+let transit: { planet: Planet; age: number; prep: ReturnType<typeof prepare>; step: number } | undefined
+const orbit = new Orbit(
+  scene,
+  s,
+  (planet) => {
+    transit = { planet, age: 0, step: 0, prep: prepare(planet, radio) }
+    ui.input.reset()
+    ui.chase = false
+    document.body.dataset.surface = 'plasma'
+    if (radio.muted !== sound.muted) radio.toggle()
+    radio.play('fly')
+  },
+  completed,
+)
+const glass = document.querySelector<HTMLCanvasElement>('#hud')!
+const glassCtx = glass.getContext('2d')!
+let surface: ReturnType<typeof play> | undefined
+let clearing = 0
+let previousSurface = ''
+const cockpitView: CockpitView = (view, land, time) => {
+  atmosphere(glassCtx, view.cloud, view.heat, time)
+  const input = { yaw: -land.lateral / 7, pitch: 0, roll: 0, throttle: 0, fire: false, turbo: false }
+  cockpit.update(
+    {
+      ...s,
+      landing: land,
+      target: null,
+      lead: null,
+      time: s.time + time,
+      speed: land.speed,
+      throttle: Math.min(1, Math.abs(land.speed) / 15),
+    },
+    false,
+    input,
+    true,
+  )
+  cockpit.overlay(post.renderer, scene, true, ui.film, surface?.planet ?? transit?.planet)
+  glass.style.opacity = String(view.opacity)
+}
+
+function enter(planet: Planet, entry: boolean, prep?: ReturnType<typeof prepare>) {
+  orbit.hide()
+  ui.input.reset()
+  ui.chase = false
+  document.querySelector('#camera')?.setAttribute('aria-pressed', 'false')
+  document.body.classList.remove('chase')
+  sound.update(s, true)
+  if (radio.muted !== sound.muted) radio.toggle()
+  const startScale = params.has('plate') ? 2 : Math.min(scale, entry ? 0.85 : 1)
+  document.body.dataset.surface = entry ? 'entry' : 'ground'
+  tube.update({ ...s, phase: 'flight' })
+  resize()
+  previousSurface = ''
+  surface = play(
+    planet,
+    entry,
+    radio,
+    ui.film,
+    post.renderer,
+    cockpitView,
+    startScale,
+    (action, won, film) => {
+      surface!.dispose()
+      surface = undefined
+      ui.input.reset()
+      ui.film = film
+      sound.muted = radio.muted
+      document.querySelector('#film')!.setAttribute('aria-pressed', String(film))
+      document.querySelector('#audio')!.setAttribute('aria-pressed', String(sound.muted))
+      glass.style.opacity = ''
+      if (action === 'retry') return enter(planet, false)
+      if (action === 'space') {
+        if (won) completed.add(planet)
+        flight.resumeOrbit()
+        orbit.depart(planet)
+        clearing = 1
+        shake = 0.055
+        flash = 0.11
+      } else flight.standby()
+      ui.refresh()
+      resize()
+      if (action === 'space') {
+        // Restore the orbital controls in the same frame as the handoff.
+        camera.position.copy(s.pos)
+        camera.quaternion.copy(s.rot)
+        orbit.update(0, camera, true)
+        // Present the outgoing cloud deck until orbit is first drawn.
+        cockpitView(
+          { cloud: 1, heat: 0.26, opacity: 1 },
+          { speed: 90, lateral: 0, altitude: 120, range: 0, drift: 0 },
+          0,
+        )
+      }
+      previous = performance.now()
+    },
+    prep,
+  )
+  if (!params.has('plate')) surface.frame(0)
+  previous = performance.now()
+}
+picker(enter)
+for (const event of ['pointerdown', 'keydown', 'touchend'])
+  window.addEventListener(event, () => radio.unlock(), { capture: true, passive: true })
+
 let scale = 1,
   budget = 1
 function resize() {
@@ -66,7 +182,8 @@ function resize() {
   const pixels = mobile ? 1050000 : 2750000
   budget = Math.min(1.6, devicePixelRatio, Math.sqrt(pixels / (innerWidth * viewHeight())))
   scale = budget
-  post.resize(scale)
+  if (surface) surface.resize()
+  else if (!document.body.dataset.surface || transit) post.resize(scale)
   hud.resize()
   camera.aspect = innerWidth / viewHeight()
   camera.updateProjectionMatrix()
@@ -132,11 +249,54 @@ function updateCamera(dt: number) {
 function frame(now: number) {
   const elapsed = (now - previous) / 1000
   previous = now
+  if (transit) {
+    const dt = T.MathUtils.clamp(elapsed, 0, 0.095)
+    transit.age += dt
+    const fraction = T.MathUtils.smoothstep(transit.age, 0, 0.96)
+    s.time += dt
+    s.pos.addScaledVector(s.vel, dt * 0.24)
+    shake = 0.045 * fraction
+    updateCamera(dt)
+    tube.update(s, true)
+    space.update(s, false, ui.film, true)
+    post.draw(s.time, ui.film, 0, 0, 0)
+    cockpitView(
+      { cloud: fraction, heat: Math.sqrt(fraction), opacity: 1 },
+      { speed: 190, lateral: 0, range: 130, altitude: 250 - 115 * fraction, drift: 0 },
+      transit.age,
+    )
+    if (transit.step < 3 && transit.age > 0.16 + 0.3 * transit.step) {
+      transit.prep.next()
+      transit.step++
+    }
+    if (transit.age > 1.03) {
+      const { planet, prep } = transit
+      transit = undefined
+      enter(planet, true, prep)
+    }
+    frames++
+    requestAnimationFrame(frame)
+    return
+  }
+  if (surface) {
+    if (surface.phase !== previousSurface) {
+      previousSurface = surface.phase
+      const silent = ['ground', 'boarding', 'touchdown'].includes(previousSurface)
+      sound.muted = radio.muted
+      sound.update(s, silent)
+      if (previousSurface === 'liftoff') sound.play('catapult', 0)
+    }
+    surface.frame(elapsed)
+    frames++
+    requestAnimationFrame(frame)
+    return
+  }
   const input = ui.input.read()
   ui.refresh()
   // Leave the last frame behind the help sheet while continuing to poll
   // the gamepad and keyboard for resume.
   if (ui.paused) {
+    orbit.hide()
     frames++
     requestAnimationFrame(frame)
     return
@@ -144,10 +304,19 @@ function frame(now: number) {
   const inTube = s.phase === 'launch'
   const dt = T.MathUtils.clamp(elapsed, 0, inTube ? 0.45 : 0.1)
   flight.step(dt, input)
-  if (inTube && s.phase === 'flight') flash = 0.42
+  flight.reinforce()
+  if (inTube && s.phase === 'flight') {
+    flash = 0.42
+    ui.input.reset()
+  }
   ui.refresh()
   sound.update(s, false)
   updateCamera(dt)
+  orbit.update(dt, camera, s.phase === 'flight')
+  if (surface || transit) {
+    requestAnimationFrame(frame)
+    return
+  }
   adapt(elapsed)
   tube.update(s, scale < 0.75)
   cockpit.update(s, ui.chase, input, mobile || scale < 0.75)
@@ -155,17 +324,29 @@ function frame(now: number) {
   effects.update(s, camera, dt, scale < 0.75)
   post.draw(s.time, ui.film, damage, flash, boost)
   hud.draw(s, camera, ui.input, ui.chase, scale < 0.75)
+  if (clearing > 0) {
+    atmosphere(glassCtx, clearing, clearing * 0.28, 1 - clearing)
+    clearing = Math.max(0, clearing - dt * 1.4)
+  }
   cockpit.overlay(post.renderer, scene, mobile || scale < 0.75, ui.film)
+  glass.style.opacity = ''
   frames++
   requestAnimationFrame(frame)
 }
 
 // Read-only telemetry for browser automation. No commands or state overrides.
 if (new URLSearchParams(location.search).has('telemetry')) {
+  Object.defineProperty(window, 'assault', { get: () => surface?.telemetry() })
   Object.defineProperty(window, 'viper', {
     get: () => ({
       frames,
-      phase: s.phase,
+      phase: surface?.phase ?? s.phase,
+      transit: !!transit,
+      selected: orbit.selected,
+      distance: orbit.distance,
+      cruise: orbit.cruise,
+      completed: Array.from(completed),
+      memory: { ...post.renderer.info.memory },
       time: s.time,
       launch: s.launch,
       position: s.pos.toArray(),
@@ -188,7 +369,13 @@ if (new URLSearchParams(location.search).has('telemetry')) {
   })
 }
 // Opt-in proof session. Drive the real flight model once, never from wall time.
-if (new URLSearchParams(location.search).has('plates')) {
+if (params.has('plate')) {
+  const mode = params.get('plate')!
+  const world = params.get('assault') as Planet
+  enter(Object.hasOwn(fronts, world) ? world : 'caprica', ['landing', 'entry'].includes(mode))
+  // Let mobile viewport and fonts settle before taking the one-shot frame.
+  document.fonts.ready.then(() => requestAnimationFrame(() => surface!.plate(mode)))
+} else if (params.has('plates')) {
   import('./plates').then(({ observe }) => {
     const controls = ui.input.read()
     if (!mobile) post.resize(1.4)
@@ -204,6 +391,7 @@ if (new URLSearchParams(location.search).has('plates')) {
       ui.refresh()
       const external = index >= 3 && index <= 5
       observe(index, s, camera)
+      orbit.update(0, camera, index === 2)
       if (index === 2) post.renderer.shadowMap.needsUpdate = true
       tube.update(s)
       cockpit.update(s, external, controls, mobile)
@@ -232,6 +420,7 @@ if (new URLSearchParams(location.search).has('plates')) {
   post.prime(scene, camera)
   space.update(preview.state, false, false, true)
   post.prime(scene, camera)
+  if (params.has('assault')) document.getElementById('assault')!.click()
   previous = performance.now()
   requestAnimationFrame(frame)
 }

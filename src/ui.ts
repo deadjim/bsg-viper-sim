@@ -7,10 +7,10 @@ const el = (selector: string) => document.querySelector<HTMLElement>(selector)!
 const pressed = (node: HTMLElement, active: boolean) => node.setAttribute('aria-pressed',String(active))
 const bindings = {
   keyboard: ['Pitch up / down|W / S','Turn left / right|A / D','Roll left / right|Q / E','Throttle up / down|R / F','Twin lasers|Space','Turbo boost|Shift'],
-  mouse: ['Steer from center|Mouse','Pointer lock|P · Esc to exit','Roll left / right|Q / E','Throttle up / down|R / F','Twin lasers|Left click','Turbo boost|Right click'],
+  mouse: ['Steer from center|Mouse','Pointer lock|K · Esc to exit','Roll left / right|Q / E','Throttle up / down|R / F','Twin lasers|Left click','Turbo boost|Right click'],
   gamepad: ['Steer|Left stick','Roll|Right stick X','Throttle up / down|RB / LB','Twin lasers|RT','Turbo boost|LT','Launch / relaunch|A','Chase / cockpit|B','1978 Film Mode|Y','Mute|X','Pause / controls|Start']
 }
-const shortcuts = ['Launch / relaunch|Space / L','Chase / cockpit|C','1978 Film Mode|G','Mute|M','Pause / controls|H']
+const shortcuts = ['Select planet|P / Tab','Cruise / land / auto|L','LZ drift / altitude|A D / W S','LZ speed|R / F','Launch / relaunch|Space / L','Chase / cockpit|C','1978 Film Mode|G','Mute|M','Pause / controls|H']
 
 export class UI {
   input: Input
@@ -37,7 +37,7 @@ export class UI {
     })
     this.mode('keyboard')
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && !this.paused && ['flight','launch'].includes(flight.state.phase)) {
+      if (!document.body.dataset.surface && document.hidden && !this.paused && ['flight','launch'].includes(flight.state.phase)) {
         this.command('KeyH')
       }
     })
@@ -108,6 +108,7 @@ export class UI {
         el('#results p').textContent = 'WAVE '+wave+'   /   '+kills+' RAIDERS DESTROYED'
         el('#launch span').textContent = phase === 'clear' ? 'Next wave' : 'Relaunch'
       }
+      if (phase === 'idle') el('#launch span').textContent = 'Launch Sortie (Galactica)'
       el('#location').textContent = phase === 'idle' || phase === 'launch' ? 'TUBE 01' : 'WAVE '+String(wave).padStart(2,'0')
       el('#status').textContent = phase === 'flight' ? raiders.length+' hostile'+(raiders.length===1?'':'s') :
         phase === 'idle' ? 'Standby' : phase === 'launch' ? 'Launching' : phase === 'clear' ? 'Secure' : 'Signal lost'

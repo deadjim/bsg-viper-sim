@@ -49,6 +49,33 @@ export class Flight {
     this.rates.setScalar(0)
   }
 
+  // A cleared sector is still navigable. Restore wave supplies and launch
+  // reinforcements at the current location without resetting the Viper.
+  reinforce() {
+    const s = this.state
+    if (s.phase !== 'clear') return
+    s.phase = 'flight'
+    s.bolts.length = 0
+    s.wave++
+    s.shield = s.hull = s.boost = 1
+    this.combat.spawn(s)
+  }
+
+  resumeOrbit() {
+    const s = this.state
+    if (s.phase !== 'flight') {
+      Object.assign(s, initialState(), { time:s.time, phase:'flight', launch:1 })
+      s.pos.z = -EXIT
+      this.combat.spawn(s)
+    }
+    this.rates.setScalar(0)
+    this.bank = 0
+  }
+
+  standby() {
+    Object.assign(this.state, initialState(), {time:this.state.time})
+  }
+
   step(dt: number, controls: Controls) {
     // Substep on slower GPUs to keep rotation and bolt collisions frame-rate independent.
     const steps = Math.ceil(dt * 90)

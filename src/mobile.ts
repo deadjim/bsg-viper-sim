@@ -171,7 +171,7 @@ export class MobileUI {
     }
     el('#help').onclick = el('#close').onclick = el('#resume').onclick = () => this.pause(!this.paused)
     document.addEventListener('visibilitychange', () => {
-      if (document.hidden && ['flight','launch'].includes(flight.state.phase)) this.pause(true)
+      if (!document.body.dataset.surface && document.hidden && ['flight','launch'].includes(flight.state.phase)) this.pause(true)
     })
     this.refresh()
   }
@@ -208,6 +208,7 @@ export class MobileUI {
         el('#results p').textContent = `WAVE ${wave}   /   ${kills} RAIDERS DESTROYED`
         el('#launch span').textContent = phase === 'clear' ? 'Next wave' : 'Relaunch'
       }
+      if (phase === 'idle') el('#launch span').textContent = 'Launch Sortie (Galactica)'
       el('#location').textContent = phase === 'idle' || phase === 'launch' ? 'TUBE 01' : 'WAVE ' + String(wave).padStart(2,'0')
       el('#status').textContent = phase === 'flight' ? raiders.length + (raiders.length === 1 ? ' hostile' : ' hostiles') :
         phase === 'idle' ? 'Standby' : phase === 'launch' ? 'Launching' : phase === 'clear' ? 'Secure' : 'Signal lost'

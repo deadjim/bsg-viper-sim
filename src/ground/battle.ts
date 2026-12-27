@@ -1,3 +1,4 @@
+import { lz } from './landing'
 import { Box3, MathUtils, Ray, Vector3 as V } from 'three'
 import { fronts, weapons, type Planet } from './brief'
 import type { Cue } from './radio'
@@ -110,6 +111,22 @@ export class Battle {
           ]
     for (const [x, z] of sites) this.nodes.push({ pos: new V(x, terrain.height(x, z), z), hp: 120 })
     this.spawn()
+    // Keep the approach to the port sill clear. The engine block and nose
+    // also block incoming fire when used as cover.
+    for (const [w, h, d, z] of [
+      [2.87, 2.8, 4.4, 1.15],
+      [1.3, 2.1, 5.6, -3.75],
+      [6.4, 1.36, 2.35, 1.8],
+    ])
+      this.walls.push(
+        new Box3().setFromCenterAndSize(lz.clone().add(new V(0, h / 2, z)), new V(w, h, d)),
+      )
+  }
+  get won() {
+    return this.ended === 'Mission complete'
+  }
+  get failed() {
+    return !!this.ended && !this.won
   }
   get defend() {
     return this.planet === 'caprica'
@@ -152,22 +169,22 @@ export class Battle {
   spawn() {
     const openings = {
       caprica: [
-        [-2.85, 7.2],
+        [-3.1, 6.6], // pushing past the overturned landram
         [0.26, 3],
-        [3.35, 5.85],
-        [9, -6],
+        [3.2, 2.85],
+        [-6.8, -6],
       ],
       kobol: [
-        [2.65, 3.2],
-        [0.26, 3],
-        [-3.8, 5.7],
-        [6.5, -8.6],
+        [5.3, -1.8], // second rank behind the cut stone
+        [-0.30, -1.4],
+        [-3.14, 7.8],
+        [-7.35, -8.2],
       ],
       carillon: [
-        [-2.1, 8.3],
-        [0.26, 3],
-        [1.56, 5.65],
-        [8.75, -3.4],
+        [-3.4, 4.4], // flanking out of the western rock face
+        [0.32, 7.6],
+        [0.48, -3.55],
+        [-8.1, -4.8],
       ],
     }
     const positions =
@@ -465,6 +482,8 @@ export class Battle {
       .addScaledVector(lateral, Math.sin(this.time * 1.2 + u.id * 3) * 0.85)
     if (this.planet === 'kobol' && u.id === 2 && this.time < 3) move.set(0.22, 0, 0.5)
     else if (this.planet === 'carillon' && u.id === 0 && this.time < 2) move.set(0.66, 0, 0.12)
+    else if (this.planet === 'carillon' && u.id === 1 && this.time >= .96 && this.time < 3.1)
+      move.set(1, 0, -.25)
     else if (u.id === 1 && this.time < 2.4) move = toward.clone().multiplyScalar(0.62)
     else if (u.goal) move = u.goal.clone().sub(u.pos).setY(0)
     if (rushing) move = this.nodes[0].pos.clone().sub(u.pos).setY(0)
@@ -525,6 +544,7 @@ export class Battle {
     )
       return
     if (this.wave === 3) {
+      this.shots.length = 0
       this.ended = 'Mission complete'
       this.comms(3)
       this.sound('regen')
@@ -543,7 +563,7 @@ export class Battle {
   step(dt: number, x: number, z: number, sprint: boolean, fire: boolean) {
     if (this.ended) {
       this.ending += dt
-      return
+      if (!this.won) return
     }
     this.time += dt
     this.sinceHit += dt
@@ -578,9 +598,10 @@ export class Battle {
       this.player.y = floor
       this.lift = 0
     }
-    if (fire) this.shoot()
+    if (fire && !this.won) this.shoot()
     this.units.forEach((u) => this.tactics(u, dt))
     this.units = this.units.filter((u) => u.death < 1)
+    if (this.won) return
     this.projectiles(dt)
     this.loot = this.loot.filter((p) => {
       if (distance(p, this.player) > 2) return true

@@ -27,13 +27,14 @@ export class Input {
 
   constructor(private canvas: HTMLCanvasElement, private command: (code: string) => void) {
     window.addEventListener('keydown', event => {
+      if (document.body?.dataset.surface) return
       if (event.metaKey || event.ctrlKey || event.altKey) return
       if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return
       if (event.code === 'Space') event.preventDefault()
-      this.keys.add(event.code)
       if (event.repeat) return
+      this.keys.add(event.code)
       if (this.active) this.taps.add(event.code)
-      if (event.code === 'KeyP') this.toggleLock()
+      if (event.code === 'KeyK') this.toggleLock()
       else this.command(event.code)
     })
     window.addEventListener('keyup', event => this.keys.delete(event.code))
@@ -77,6 +78,12 @@ export class Input {
     }
   }
   get enabled(): boolean { return this.active }
+
+  reset() {
+    this.keys.clear()
+    this.taps.clear()
+    this.enabled = false
+  }
 
   private center() {
     this.clicks = this.buttons = this.stick.x = this.stick.y = 0

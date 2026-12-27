@@ -208,6 +208,24 @@ export function scope(c: Ctx, s: State) {
   const t = s.target
   c.shadowBlur = 5
   c.shadowColor = '#118aff'
+  if (s.landing) {
+    const { drift, range, altitude } = s.landing
+    const ink = '#badfff'
+    label(c, 'LZ TRACK', 61, 23, 17, phosphor)
+    label(c, 'ALT ' + altitude.toFixed(1), 61, 55, 18, ink)
+    label(c, 'RNG ' + Math.hypot(drift, range).toFixed(1), 61, 82, 18, ink)
+    label(c, altitude > 0 ? 'APPROACH' : 'GEAR LOCK', 61, 115, 16, phosphor)
+    for (const r of [14, 32, 54]) {
+      c.beginPath()
+      c.arc(178, 70, r, 0, Math.PI * 2)
+      c.strokeStyle = phosphor
+      c.stroke()
+    }
+    const x = 178 - drift * 6, y = 70 - Math.min(49, range * 2)
+    line(c, white, 3, x - 9, y, x + 9, y)
+    line(c, white, 3, x, y - 9, x, y + 9)
+    return
+  }
   label(c, 'CYLON RAIDER', 53, 22, 11, phosphor)
   label(c, t ? 'TRACK   ' + String(t.id + 1).padStart(2, '0') : 'STANDBY', 48, 45, 10, phosphor)
   label(

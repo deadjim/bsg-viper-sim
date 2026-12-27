@@ -10,7 +10,11 @@
     "verify": "node scripts/verify.mjs",
     "plates": "node scripts/plates.mjs",
     "pass3:plates": "node scripts/pass3-plates.mjs",
-    "pass4:plates": "node scripts/pass4-plates.mjs"
+    "pass4:plates": "node scripts/pass4-plates.mjs",
+    "pass5a:plates": "node scripts/pass5a-plates.mjs",
+    "pass5a:missions": "node scripts/pass4-missions.mjs --sortie",
+    "pass5a:eyes": "node scripts/pass5a-eyes.mjs",
+    "pass5a:webkit": "node scripts/pass5a-webkit.mjs"
   },
   "license": "ISC",
   "type": "module",

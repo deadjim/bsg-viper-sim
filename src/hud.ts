@@ -17,9 +17,12 @@ export class Hud {
 
   resize() {
     const dpr = Math.min(2, devicePixelRatio)
-    this.canvas.width = innerWidth * dpr
-    this.canvas.height = viewHeight() * dpr
-    this.c.scale(dpr, dpr)
+    const width = Math.floor(innerWidth * dpr), height = Math.floor(viewHeight() * dpr)
+    // A duplicate mobile resize can arrive between paint and compositing.
+    // Resetting width or height clears the cached cockpit even if unchanged.
+    if (this.canvas.width !== width) this.canvas.width = width
+    if (this.canvas.height !== height) this.canvas.height = height
+    this.c.setTransform(dpr,0,0,dpr,0,0)
     this.headerBottom = document.querySelector('header')!.getBoundingClientRect().bottom
   }
 

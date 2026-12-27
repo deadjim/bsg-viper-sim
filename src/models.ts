@@ -320,7 +320,14 @@ function rod(b: Yard, start: number[], end: number[], radius: number, color: Pai
   b.add(geo.translate(mid.x, mid.y, mid.z), color, mat)
 }
 
-export function makeViper() {
+// Shared spacecraft finishes survive battlefield disposal.
+for (const mat of [metal, enamel, forwardEnamel, glow, chrome, satin, glass]) {
+  mat.userData.cached = true
+  if(mat.map) mat.map.userData.cached = true
+}
+haloTexture.userData.cached = map.userData.cached = envMap.userData.cached = true
+
+export function makeViper(parked = false) {
   const b = new Yard(5)
   const white = 0xfff8e7
   const nose: Ring[] = [
@@ -383,10 +390,11 @@ export function makeViper() {
   shell.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
   shell.setIndex(indices)
   shell.computeVertexNormals()
-  b.add(shell, white, glass)
+  const lid = parked ? new Yard(5) : b
+  lid.add(shell, white, glass)
   function bow(points: T.Vector3[], r: number) {
     const rail = new T.CatmullRomCurve3(points)
-    b.add(new T.TubeGeometry(rail, points.length * 2, r, 10, false), white, enamel)
+    lid.add(new T.TubeGeometry(rail, points.length * 2, r, 10, false), white, enamel)
   }
   for (const j of [3, 6]) bow(hoops[j], 0.042)
   for (const i of [0, 8, steps - 8, steps])
@@ -676,7 +684,43 @@ export function makeViper() {
     ship.add(core, flare)
     return { core, flare }
   })
-  return { ship, plumes, exhaust }
+  const hinge = new T.Group()
+  if (parked) {
+    const cover = lid.finish()
+    hinge.position.set(0, 0.69, -0.05)
+    cover.position.copy(hinge.position).negate()
+    hinge.add(cover)
+    ship.add(hinge)
+    for (const { core, flare } of plumes) core.visible = flare.visible = false
+    for (const part of ship.children) {
+      if (part instanceof T.Mesh && part.material === glow) part.visible = false
+    }
+    const gear = new Yard(5)
+    for (const [x,z] of [[0,-4.4],[-1.05,2.25],[1.05,2.25]]) {
+      const y = x ? -0.95 : -0.44
+      rod(gear, [x,y,z],[x,-1.9,z+0.15],0.106,grey)
+      rod(gear, [x,y,z+0.62],[x,-1.7,z+0.14],0.057,light)
+      rod(gear, [x,-1.39,z+0.1],[x,-1.87,z+0.15],0.14,dark)
+      for (let i=0;i<5;i++) {
+        const f = i*.2
+        rod(gear,[x,-1.39-.48*f,z+.1+.05*f],[x,-1.44-.48*f,z+.106+.05*f],.166,i===0 ? light:grey)
+      }
+      for (const side of [-1,1]) {
+        const at = x+side*.13
+        rod(gear,[at,y,z-.26],[at,-1.61,z-.36],.053,grey)
+        rod(gear,[at,-1.61,z-.36],[at,-1.84,z+.12],.051,light)
+        gear.tube(at,-1.81,z+.22,.075,.2,dark)
+      }
+      gear.box(x,-1.92,z,0.48,0.16,1.12,grey)
+      gear.box(x,-2.035,z,0.51,0.07,1.16,dark)
+    }
+    gear.box(0,0.81,-1.28,1.14,0.13,1.92,dark)
+    gear.box(0,1.03,-0.65,0.76,0.54,0.18,0x514332)
+    for (const side of [-1,1]) gear.box(side*0.58,0.91,-1.41,0.17,0.17,1.63,grey)
+    ship.add(gear.finish())
+    ship.traverse(m => { m.castShadow = m.receiveShadow = true })
+  }
+  return { ship, plumes, exhaust, hinge }
 }
 
 export function makeRaider() {

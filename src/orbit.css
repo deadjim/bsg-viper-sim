@@ -1,0 +1,84 @@
+#orbital {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  font: 500 12px var(--mono);
+  color: #d9ebf5;
+}
+body:has(#manual:not([hidden])) #orbital {
+  display: none;
+}
+#orbit-strip {
+  display: flex;
+  position: absolute;
+  left: 50%;
+  top: clamp(14px, 3.5vh, 36px);
+  transform: translateX(-50%);
+  background: #030a12d9;
+  border: 1px solid #849ba86e;
+  border-radius: 7px;
+  box-shadow: 0 2px 6px #0008;
+  pointer-events: auto;
+}
+#orbit-strip button {
+  padding: 0 13px;
+  height: 40px;
+  white-space: pre;
+  border-radius: 6px;
+}
+#orbit-strip #approach {
+  color: #ffda91;
+  background: #a067191a;
+  border-left: 1px solid #ad995882;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+#orbit-strip #approach.in-range {
+  color: #071421;
+  background: #ffcc70;
+}
+#orbit-strip button:active,
+#orbit-strip button:hover {
+  background: #8094ad33;
+}
+.orbit-tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  text-shadow:
+    0 1px 2px #000,
+    0 0 4px #000;
+  background: #03091494;
+  white-space: pre;
+  border-radius: 3px;
+  padding: 2px 5px;
+}
+.orbit-tag.target {
+  color: #ffda91;
+  border-bottom: 1px solid currentColor;
+}
+.orbit-tag.complete {
+  color: #93efc2;
+}
+html[data-mobile] #orbital {
+  font-size: 11px;
+}
+html[data-mobile] #orbit-strip {
+  top: calc(4px + env(safe-area-inset-top));
+}
+html[data-mobile] #orbit-strip button {
+  height: 44px;
+  padding: 0 10px;
+}
+@media (orientation: portrait), (max-width: 770px) {
+  html[data-mobile] #orbit-strip {
+    top: auto;
+    bottom: calc(var(--tray) + 4px);
+  }
+}
+@media (max-width: 1000px) {
+  html:not([data-mobile]) #orbit-strip {
+    top: auto;
+    bottom: 5px;
+  }
+}

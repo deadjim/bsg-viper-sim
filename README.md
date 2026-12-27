@@ -16,7 +16,7 @@ Open the local address printed by Vite. For development use `npm run dev`.
 
 ## Fly
 
-Choose a control scheme and launch with Space, L or the Launch button. Center the green gunsight on a Raider's lead diamond. Amber brackets mark the tracked contact. If it is behind the ship, turn toward the amber arrow. Short bursts of turbo help open up space after a head-on pass. Shields recover after four seconds without a hit. Destroy the entire wave and launch again for a larger formation. Losing the Viper resets the wave counter.
+Choose a control scheme and launch with Space, L or the Launch button. Center the green gunsight on a Raider's lead diamond. Amber brackets mark the tracked contact. If it is behind the ship, turn toward the amber arrow. Short bursts of turbo help open up space after a head-on pass. Shields recover after four seconds without a hit. Destroy the entire wave to restore hull, shield and turbo before a larger formation arrives in the same sector. Losing the Viper resets the wave counter.
 
 | Action | Keyboard | Mouse + keyboard | Standard gamepad |
 | --- | --- | --- | --- |
@@ -31,13 +31,13 @@ Choose a control scheme and launch with Space, L or the Launch button. Center th
 | Mute | M | M | X |
 | Pause, change controls | H | H | Start |
 
-The pointer starts unlocked. In mouse flight use P to toggle pointer lock or Escape to release. If a controller is asleep, press a face button to connect. Browsers may require a click or keystroke to enable sound.
+The pointer starts unlocked. In mouse flight use K to toggle pointer lock or Escape to release. If a controller is asleep, press a face button to connect. Browsers may require a click or keystroke to enable sound.
 
 ## Verify
 
 `npm test` exercises flight, collisions, waves and input with simulated devices. After a production build, `npm run verify` serves dist on localhost, starts headless Chromium with SwiftShader, drives the keyboard and saves two screenshots in verification/. It looks for Linux Chrome or Chromium, an executable at CHROME_PATH, or the browser installed with `npx playwright install chromium`. The query string ?telemetry exposes read-only flight snapshots on window.viper.
 
-The capital ships use approximate hull collisions. The flight model uses assisted aiming and banking. Space flight is a standalone sortie. Planetary landing is available from the separate assault picker.
+The capital ships use approximate hull collisions. The flight model uses assisted aiming and banking. The title's primary **Launch Sortie (Galactica)** action starts one continuous flight and ground session. The cockpit, atmospheric approach and ground scenes share the same WebGL canvas.
 
 ## Reproduce an inspection round
 
@@ -68,9 +68,24 @@ node scripts/pass3-eyes.mjs 1
 
 The fixed views, browser report and live playtest traces are in `verification/pass3-round-1/`. For an additional WebKit check, install Playwright WebKit and its system dependencies and run `node scripts/pass3-webkit.mjs`. See [the Pass 3 scorecard](PROGRESS_PASS3.md) for the review results.
 
-## Planetary Assault
+## Pass 5A · From Galactica to the LZ and back
 
-Choose **Planetary Assault** on either title screen. Select a planet, open **Colonial Warbook** for its story, then pick **Deploy** or **Orbital Drop-In**. Space or a tap skips the descent. On the pause screen, **Battlefronts** returns to the picker and **Title** returns to launch control. The space and ground entries load separate simulations.
+1. Select **Launch Sortie (Galactica)**. On a keyboard, Space or L releases the clamps. After tube exit, the nearest three worlds have orbital bearings and distances to the atmosphere.
+2. Press P or Tab to cycle Caprica, Kobol and Carillon. On touch, tap **NAV**. Press L or **Cruise to** to turn and accelerate toward the selection. Tap again to cancel cruise. You can also fly directly to any planet. Inside 620 m, L or **Land on** commits to entry. Flying within 235 m begins entry automatically.
+3. During entry or approach, press L or tap **Auto-land** once to finish the descent. For manual touchdown, center the LZ and slow below 9 m/s near the pad. The landing thrusters brake a slow approach inside 5 m. Settle within 2.1 m of center and under 3 m/s on both axes, then descend to zero. Reverse thrust can recover an overshoot.
+4. When the gear locks and canopy opens, walk out beside your Viper. The cyan marker and direction arrow lead back to the aircraft. You can leave early or complete the objective first.
+5. Within boarding range, press E or tap **Board Viper**. After the canopy closes, press Space or Shift, or tap **Turbo Liftoff**. The ship returns to orbit facing away from the planet. Select another destination or resume space combat. Only completed objectives earn a mark in the current session.
+
+| Manual approach | Keyboard | Touch |
+| --- | --- | --- |
+| Steer laterally | A/D or left/right arrows | Stick left/right |
+| Climb / descend | W/S or up/down arrows | Stick up/down |
+| Accelerate / brake and reverse | R/F | Hold FWD / REV |
+| Automatic landing | L | Auto-land |
+
+**Quick drop · Warbook** on the title screen opens mission orders and the Colonial Warbook. **At LZ** starts beside the ship. **Atmospheric entry** starts the cockpit descent. Both support the same extraction and orbital flight. From the ground pause screen, **Warbook** displays mission lore and **Title** abandons the current encounter. Galactica interiors are outside Pass 5A.
+
+### On foot
 
 | Battlefront | Orders |
 | --- | --- |
@@ -78,27 +93,30 @@ Choose **Planetary Assault** on either title screen. Select a planet, open **Col
 | Kobol | Shoot the three red scanners around the tomb and clear the patrol and command garrison. |
 | Carillon | Advance eight metres past the perimeter, destroy the three relays and clear the heavy guard before the three-minute timer expires. |
 
-Move with WASD. Hold Shift to sprint and press Space to jump. Click the scene to capture the mouse, or aim with the arrow keys and turn with Q/E. Hold left click or F to fire. G throws a timed charge. Select the laser pistol, pulse carbine and recovered Cylon rifle with 1, 2 and 3. V toggles film, M toggles mute and H or Escape pauses.
+Move with WASD. Hold Shift to sprint and press Space to jump. Click the scene to capture the mouse, or aim with the arrow keys and turn with Q/E away from the Viper. The right arrow always turns, including inside boarding range. Hold left click or F to fire. G throws a timed charge. Select the laser pistol, pulse carbine and recovered Cylon rifle with 1, 2 and 3. V toggles film, M toggles mute and H or Escape pauses.
 
 On touch screens, drag the left stick to its rim to sprint. Swipe the scene to aim or slide your firing thumb while holding **Fire**. The other buttons jump, cycle weapons and throw charges. Rotate the phone at any time.
 
 The tracker shows hostile contacts in red, objectives as gold diamonds and recoverable equipment in mint. Walk over drops to replenish armor, shield and concussion charges and unlock the rifle. Switch weapons to let a hot barrel cool. Stay out of fire for 3.6 seconds to start shield recovery.
 
-### Pass 4 verification
+## Reproduce Pass 5A verification
 
-Use a round number from 1 through 6. Reusing a number replaces that round's evidence. The plates run against the production build and require Chromium, Python 3, Pillow and DejaVu Sans Bold. The live tests use Chrome and Playwright WebKit with working Web Audio. The mission sweep runs the combat model on each generated map with an ideal-aim test pilot.
+Run from the repository root with Node, Chrome or Chromium, Python 3 with Pillow, and DejaVu Sans Bold. Set `CHROME_PATH` when Chrome is outside the standard Linux path. The optional cross-engine check requires Playwright WebKit and its system dependencies. Choose a round number 1–5. Reusing a number replaces evidence for that round. The plate command also updates `screenshots/pass5a/`.
 
 ```sh
-npm run build && npm test
-npm run pass4:plates -- 1
-node scripts/pass4-missions.mjs 1
-node scripts/pass4-eyes.mjs 1
-node scripts/pass4-timing.mjs 1
-node scripts/pass3-eyes.mjs 1 verification/pass4-round-1/playtest/space
-node scripts/pass3-webkit.mjs
+npm run build
+npm test
+npm run pass5a:plates -- 1
+npm run pass5a:eyes -- 1 desktop landscape portrait
+npm run pass5a:eyes -- 1 freeflight
+npm run pass5a:eyes -- 1 repeat
+npm run pass5a:eyes -- 1 mission
+npm run pass5a:webkit -- 1
+npm run pass5a:missions -- 1
 ```
 
-See [Pass 4 results](PROGRESS_PASS4.md) and the [visual checklist](references/planetary/CHECKLIST.md). Add `?telemetry` before selecting Planetary Assault for read-only snapshots on `window.assault`.
+The plate and live input scripts serve the production build locally, then stop their servers. The separate missions command runs source model checks in Chromium with 60 Hz simulation steps, no real-time waits and ideal targeting. It checks each objective, defeat and shield recovery and records results in the round’s model folder. Check `verification/pass5a-round-1/` for fixed views, side-by-side reference sheets and rendering errors. The `eyes/` subfolder holds Playwright frames, input events, navigation checks and timing traces. Main loops use real input with read-only telemetry. The freeflight case steers with keyboard inputs using heading feedback and enters the atmosphere without cruise assist. The extra mission case uses enemy positions to aim the mouse after its opening kill. Repeat checks track renderer counts after consecutive visits and inspect sampled compositor frames for blanks. Emulated touch viewports and software-rendered frame intervals cannot certify performance on physical Apple hardware.
 
+Use `?telemetry` to inspect `window.viper` for the active sortie phase, orbital selection, cruise, completion and renderer counts. `window.assault` reports the landing controls, surface camera, pilot and battle while on a planet. Fixed cameras are reserved for plate capture. The reference pack is used by the offline sheet generator and stays outside the production build.
 
-For a separate strict PNG diagnostic, run `node scripts/pass4-compare.mjs 1`. This compares the saved Pass 3 flight PNGs byte for byte. The command fails on any difference, including antialiasing variation and the pressed-state color of the Film button. To render a paired comparison from a saved Pass 3 production build, run `node scripts/pass4-paired.mjs 1 /path/to/extracted/pass3 portrait` or use `film` as the final argument. See the round 3 scorecard for observed differences. These optional diagnostics are separate from the live browser checks.
+See the [Pass 5A log](PROGRESS_PASS5A.md), [reference checklist](references/pass5a/CHECKLIST.md) and [archived Pass 4 results](PROGRESS_PASS4.md).
