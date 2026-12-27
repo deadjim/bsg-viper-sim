@@ -8,8 +8,10 @@
   <link rel="icon" href="data:,">
   <title>Viper Mk I · Battlestar Galactica Flight Simulator</title>
   <script type="module" crossorigin src="./assets/preload-helper-DMGCcr4D.js"></script>
-  <script type="module" crossorigin src="./assets/desktop-BChvMoxp.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/desktop-CxDS23vR.css">
+  <script type="module" crossorigin src="./assets/math-geometry-DrFDxi44.js"></script>
+  <script type="module" crossorigin src="./assets/renderer-BTS13niM.js"></script>
+  <script type="module" crossorigin src="./assets/desktop-CM7qDTgZ.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/desktop-D0QCFTbM.css">
   <link rel="stylesheet" crossorigin href="./assets/mobile-CZQCwAG8.css">
 </head>
 <body data-phase="idle">
@@ -83,9 +85,9 @@
     <div id="actions">
       <button id="launch" class="primary">
         <svg viewBox="0 0 28 22"><path d="m2 2 8 9-8 9h6l8-9-8-9zm10 0 8 9-8 9h6l8-9-8-9z"/></svg>
-        <span>Space Viper Launch</span>
+        <span>Launch Sortie (Galactica)</span>
       </button>
-      <button id="assault">Planetary Assault</button>
+      <button id="assault">Quick drop · Warbook</button>
       <p id="rotate">Rotate for a wider cockpit view</p>
       <a class="switch" href="./index.html?desktop">Desktop version</a>
     </div>
@@ -135,6 +137,11 @@
       <dt>Boost while firing</dt><dd>Slide FIRE to TURBO</dd>
       <dt>Adjust speed</dt><dd>Slide THR</dd>
       <dt>Roll left or right</dt><dd>Press L or R</dd>
+      <dt>Select destination</dt><dd>NAV then CRUISE</dd>
+      <dt>Land in atmosphere</dt><dd>AUTO-LAND</dd>
+      <dt>Manual steer / altitude</dt><dd>Stick left-right / up-down</dd>
+      <dt>Control speed</dt><dd>FWD / REV</dd>
+      <dt>At the Viper</dt><dd>BOARD then LIFTOFF</dd>
     </dl>
     <button class="primary" id="resume">Resume flight</button>
     <a class="switch" href="./index.html?desktop">Desktop version</a>
