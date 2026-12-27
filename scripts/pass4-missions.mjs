@@ -5,14 +5,15 @@ import assert from 'node:assert/strict'
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { createServer } from 'vite'
-const round = process.argv[2]
+const round = process.argv.slice(2).find(arg=>arg!=='--sortie')
 assert(/^[1-6]$/.test(round), 'Usage: node scripts/pass4-missions.mjs N')
-const dir = 'verification/pass4-round-' + round + '/playtest'
+const sortie = process.argv.includes('--sortie')
+const dir = sortie ? 'verification/pass5a-round-' + round + '/model' : 'verification/pass4-round-' + round + '/playtest'
 mkdirSync(dir, { recursive: true })
 const server = await createServer({ server: { host: '127.0.0.1', port: 4297, hmr: false } })
 await server.listen()
 let browser
-const report = { checks: [], errors: [] }
+const report = { modelOnly: true, idealAim: true, accelerated: true, checks: [], errors: [] }
 try {
   browser = await chromium.launch({
     executablePath: process.env.CHROME_PATH || ['/usr/bin/google-chrome', '/usr/bin/chromium'].find(existsSync),
@@ -33,6 +34,13 @@ try {
       const { makeArena } = await import('/src/ground/arena.ts')
       const { Scene } = await import('/node_modules/three/build/three.module.js')
       const map = makeArena(new Scene(), planet)
+      const volleys=[]
+      for(const touch of [false,true]){
+        const patrol=new Battle(planet,map,()=>{},touch)
+        // Standard centered aim during the first volley after leaving the cockpit.
+        for(let i=0; i<54; i++) patrol.step(1/60,0,0,false,i>=24)
+        volleys.push(patrol.kills)
+      }
       const cues = []
       const b = new Battle(planet, map, cue => cues.push(cue))
       const waves = [], radio = new Set(), objectives = new Set()
@@ -90,12 +98,14 @@ try {
       const afterHit = wounded.shield
       let started, full
       for (let i = 0; i < 6 * 60; i++) {
-        wounded.step(dt, i < 100 ? 1 : -1, -0.4, true, false)
+        // Break line of sight behind the parked Viper before attempting to recover.
+        if (planet === 'kobol') wounded.step(dt, i < 65 ? 0 : 1, i < 65 ? -1 : 0, true, false)
+        else wounded.step(dt, i < 100 ? 1 : -1, -0.4, true, false)
         if (wounded.shield > afterHit && !started) started = wounded.time
         if (wounded.shield === 100) { full = wounded.time; break }
       }
       const regen = started > 3.5 && started < 3.7 && full > 5 && sounds.includes('regen')
-      return { planet, success, loss, regen, waves, kills: b.kills, time: b.time, commander, broken, lowShield,
+      return { planet, success, loss, regen, volleys, waves, kills: b.kills, time: b.time, commander, broken, lowShield,
         fired: b.fired, ended: b.ended, remaining: b.remaining, position: b.player.toArray(),
         objectives: [...objectives], radio: [...radio], cues: [...new Set(cues)],
         defeat: idle.ended, afterHit, started, full }
