@@ -354,23 +354,26 @@ export function makeGalactica() {
         band ? oxide : ash
       )
     }
-    b.loft(
-      pod.map(([z, r]) => [z, 2 * r - 10, 28, floor - 1, x]),
-      trench
-    )
+    // Leave a real, continuous opening through the aft recovery deck.
+    b.loft(pod.slice(0, 4).map(([z, r]) => [z, 2 * r - 10, 28, floor - 1, x]), trench)
+    for (const edge of [-1, 1])
+      b.loft(
+        pod.slice(3).map(([z, r]) => [z, r - 28, 28, floor - 1, x + edge * (r + 18) * 0.5]),
+        trench
+      )
     b.loft(
       pod.map(([z, r]) => [z, 2 * r, 6, floor - 15, x]),
       rim
     )
     for (const dir of [-1, 1]) {
       const z = dir * 451
-      b.box(x, floor, z, 53, 20, 3, 0x040408)
+      if (dir < 0) b.box(x, floor, z, 53, 20, 3, 0x040408)
       for (const edge of [-1, 1]) {
         b.box(x, floor + edge * 11, z + dir * 1, 57, 3, 4, ash)
         b.box(x + edge * 27, floor, z + dir, 3, 23, 4, ash)
         for (const y of [-4, 0, 4]) part(x + edge * 24, floor + y, z + dir * 2, 2, 2, 2, windowLight)
       }
-      for (let k = -4; k <= 4; k++) part(x + 5 * k, floor - 8, z + dir * 2, 3, 2, 2, windowLight)
+      if (dir < 0) for (let k = -4; k <= 4; k++) part(x + 5 * k, floor - 8, z + dir * 2, 3, 2, 2, windowLight)
       part(x + dir * 94, floor + 1, 0, 5, 19, 645, 0x22262a)
       for (let z = -315; z < 325; z += 132) {
         part(x + dir * 98, floor - 1, z + 54, 8, 16, 89, ash)

@@ -26,6 +26,7 @@ export interface Bolt {
   hostile: boolean
 }
 export interface State extends Ship {
+  bay?: { auto:boolean; canopy:number }
   landing?: { drift:number; range:number; altitude:number }
   phase: Phase
   time: number // total elapsed seconds since app boot

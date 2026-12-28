@@ -99,6 +99,19 @@ export class Sound {
     source.onended = () => gain.disconnect()
   }
 
+  deck(event:'step'|'door'|'mute'){
+    if(!this.context)return
+    const t=this.context.currentTime
+    this.master.gain.setTargetAtTime(this.muted?0:.29,t,.05)
+    this.proximity.gain.setTargetAtTime(0,t,.05)
+    this.wash.gain.setTargetAtTime(.036,t,.1)
+    this.turbines.forEach((motor,i)=>motor.frequency.setTargetAtTime([39,78.4,145][i],t,.1))
+    if(event==='step'){
+      this.sweep(null,1130,120,.22,.13)
+      this.sweep('sine',98,53,.16,.06)
+    }else if(event==='door')this.sweep(null,2100,250,.69,.16)
+  }
+
   clamps() {
     if (!this.context) return
     for (const d of [0, .39]) {

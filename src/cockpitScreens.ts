@@ -211,17 +211,18 @@ export function scope(c: Ctx, s: State) {
   if (s.landing) {
     const { drift, range, altitude } = s.landing
     const ink = '#badfff'
-    label(c, 'LZ TRACK', 61, 23, 17, phosphor)
+    label(c, s.bay ? 'BAY TRACK' : 'LZ TRACK', 61, 23, s.bay ? 19 : 17, phosphor)
     label(c, 'ALT ' + altitude.toFixed(1), 61, 55, 18, ink)
     label(c, 'RNG ' + Math.hypot(drift, range).toFixed(1), 61, 82, 18, ink)
-    label(c, altitude > 0 ? 'APPROACH' : 'GEAR LOCK', 61, 115, 16, phosphor)
+    label(c, s.bay ? (altitude === 0 ? 'GEAR LOCK' : s.bay.auto ? 'AUTO-LAND' : 'MANUAL') : altitude > 0 ? 'APPROACH' : 'GEAR LOCK', 61, 115, 16, phosphor)
     for (const r of [14, 32, 54]) {
       c.beginPath()
       c.arc(178, 70, r, 0, Math.PI * 2)
       c.strokeStyle = phosphor
       c.stroke()
     }
-    const x = 178 - drift * 6, y = 70 - Math.min(49, range * 2)
+    const x = 178 - (s.bay ? T.MathUtils.clamp(drift * 4.9, -49, 49) : drift * 6),
+      y = 70 - Math.min(49, range * (s.bay ? 0.16 : 2))
     line(c, white, 3, x - 9, y, x + 9, y)
     line(c, white, 3, x, y - 9, x, y + 9)
     return

@@ -14,6 +14,45 @@ npm run preview
 
 Open the local address printed by Vite. For development use `npm run dev`.
 
+## Pass 5B · Aboard Galactica
+
+Choose **Start on Galactica (Explore Ship)** or press **X** at the desktop title. **Launch Sortie (Tube)** still goes straight to the catapult. **Quick drop · Warbook** opens the planetary scenarios. Touch devices automatically open the mobile entry on the first visit to the root URL. The whole sortie runs on the same page after that.
+
+You start on Deck 07 beside the open Viper. Turn around for the sliding transit hatch. The passage leads to the bridge at the far end. Facing the bridge, the training consoles are on the left and the launch tubes are on the right at the first junction. The lounge is farther along on the left. Follow the transit arrow to leave a room.
+
+| On deck | MacBook | iPhone |
+| --- | --- | --- |
+| Walk or sprint | WASD, hold Shift to sprint | Left stick, push to the rim to sprint |
+| Look | Drag the view, arrows, Q/E to turn | Drag the right side of the view |
+| Board, enter launch tube or open briefing | E at a prompt. Right arrow always turns | Tap the gold action |
+| Deck plan | Tab, H or Esc | Deck Plan |
+| Guided walk | 1–6, in deck plan order | Choose a destination in Deck Plan |
+| Review and lock a mission | 1–3 or left/right, then Enter. Esc backs out | Select the planet and tap Lock |
+| Film Mode | V or G | 1978 |
+
+Guided walks use the physical hatches and stop when you take over movement. On the ready-room aisle, approach the briefing console to see the orders, history and clearance status for Caprica, Kobol and Carillon. The locked destination is selected in space after either launch. Completed planetary objectives are kept for this session.
+
+In flight, cycle **P / Tab** or **NAV** to Galactica Landing Bay. Press **L** or **Land on Galactica** for assisted recovery. Press **L** again or tap **Manual** for the stick. Flying into the illuminated approach lane behind either pod starts a manual approach. The **BAY TRACK** display shows alignment, range and altitude. Steer with A/D, descend with S or climb with W, and use F to brake or R to add power. On touch, steer and descend with the flight stick and slide THR to brake. Center within 3 m, slow to 55 m/s or less and descend at the pad. Press **L** or tap **Auto-land** to hand back control. After gear lock, the canopy opens and you step down the service stairs beside the parked Viper.
+
+### Reproduce Pass 5B
+
+Use Node, Chromium, Playwright WebKit and Python 3 with Pillow. Set `CHROME_PATH` if Chrome is outside `/usr/bin/google-chrome`. Choose a round number 1–5. Reusing a number overwrites the corresponding evidence. Run the tests individually for more representative frame times.
+
+```sh
+npm run build
+npm test
+npm run pass5b:plates -- 1
+npm run pass5b:paths
+npm run pass5b:eyes -- 1 desktop landscape portrait
+npm run pass5b:planets -- 1 desktop landscape portrait
+npm run pass5b:webkit-deck -- 1 --planet
+npm run pass5b:webkit -- 1
+```
+
+The Chromium ship and planet scripts accept individual cases such as `desktop`, `landscape` or `portrait`. The WebKit deck script uses the landscape touch layout. With `--planet` it includes Kobol combat and extraction in the same sortie.
+
+The paths script checks all 30 directed routes against the modeled prop footprints at 1 cm intervals. The plate script uses fixed camera poses and the production shaders. It writes individual screenshots to `screenshots/pass5b/` and archives them alongside the reference comparisons in `verification/pass5b-round-N/`. Live tests use browser input with read-only `?telemetry` on `window.viper` and `window.assault`. No reference photos are included in the production build. See [the Pass 5B log](PROGRESS_PASS5B.md) for results, test conditions and limitations.
+
 ## Fly
 
 Choose a control scheme and launch with Space, L or the Launch button. Center the green gunsight on a Raider's lead diamond. Amber brackets mark the tracked contact. If it is behind the ship, turn toward the amber arrow. Short bursts of turbo help open up space after a head-on pass. Shields recover after four seconds without a hit. Destroy the entire wave to restore hull, shield and turbo before a larger formation arrives in the same sector. Losing the Viper resets the wave counter.
@@ -27,7 +66,7 @@ Choose a control scheme and launch with Space, L or the Launch button. Center th
 | Turbo | Shift | Right button | LT |
 | Launch or relaunch | Space or L | Launch button | A |
 | Change view | C | C | B |
-| Film Mode | G | G | Y |
+| Film Mode | G or V | G or V | Y |
 | Mute | M | M | X |
 | Pause, change controls | H | H | Start |
 
@@ -37,7 +76,7 @@ The pointer starts unlocked. In mouse flight use K to toggle pointer lock or Esc
 
 `npm test` exercises flight, collisions, waves and input with simulated devices. After a production build, `npm run verify` serves dist on localhost, starts headless Chromium with SwiftShader, drives the keyboard and saves two screenshots in verification/. It looks for Linux Chrome or Chromium, an executable at CHROME_PATH, or the browser installed with `npx playwright install chromium`. The query string ?telemetry exposes read-only flight snapshots on window.viper.
 
-The capital ships use approximate hull collisions. The flight model uses assisted aiming and banking. The title's primary **Launch Sortie (Galactica)** action starts one continuous flight and ground session. The cockpit, atmospheric approach and ground scenes share the same WebGL canvas.
+The capital ships use approximate hull collisions. The flight model uses assisted aiming and banking. The title's primary **Launch Sortie (Tube)** action starts one continuous flight and ground session. The cockpit, Galactica decks, atmospheric approach and ground scenes share the same WebGL canvas.
 
 ## Reproduce an inspection round
 
@@ -70,8 +109,8 @@ The fixed views, browser report and live playtest traces are in `verification/pa
 
 ## Pass 5A · From Galactica to the LZ and back
 
-1. Select **Launch Sortie (Galactica)**. On a keyboard, Space or L releases the clamps. After tube exit, the nearest three worlds have orbital bearings and distances to the atmosphere.
-2. Press P or Tab to cycle Caprica, Kobol and Carillon. On touch, tap **NAV**. Press L or **Cruise to** to turn and accelerate toward the selection. Tap again to cancel cruise. You can also fly directly to any planet. Inside 620 m, L or **Land on** commits to entry. Flying within 235 m begins entry automatically.
+1. Select **Launch Sortie (Tube)**. On a keyboard, Space or L releases the clamps. After tube exit, the nearest three worlds have orbital bearings and distances to the atmosphere.
+2. Press P or Tab to cycle Caprica, Kobol, Carillon and Galactica Landing Bay. On touch, tap **NAV**. With a planet selected, press L or **Cruise to** to turn and accelerate toward it. Tap again to cancel cruise. You can also fly directly to any planet. Inside 620 m, L or **Land on** commits to entry. Flying within 235 m begins entry automatically.
 3. During entry or approach, press L or tap **Auto-land** once to finish the descent. For manual touchdown, center the LZ and slow below 9 m/s near the pad. The landing thrusters brake a slow approach inside 5 m. Settle within 2.1 m of center and under 3 m/s on both axes, then descend to zero. Reverse thrust can recover an overshoot.
 4. When the gear locks and canopy opens, walk out beside your Viper. The cyan marker and direction arrow lead back to the aircraft. You can leave early or complete the objective first.
 5. Within boarding range, press E or tap **Board Viper**. After the canopy closes, press Space or Shift, or tap **Turbo Liftoff**. The ship returns to orbit facing away from the planet. Select another destination or resume space combat. Only completed objectives earn a mark in the current session.
@@ -83,7 +122,7 @@ The fixed views, browser report and live playtest traces are in `verification/pa
 | Accelerate / brake and reverse | R/F | Hold FWD / REV |
 | Automatic landing | L | Auto-land |
 
-**Quick drop · Warbook** on the title screen opens mission orders and the Colonial Warbook. **At LZ** starts beside the ship. **Atmospheric entry** starts the cockpit descent. Both support the same extraction and orbital flight. From the ground pause screen, **Warbook** displays mission lore and **Title** abandons the current encounter. Galactica interiors are outside Pass 5A.
+**Quick drop · Warbook** on the title screen opens mission orders and the Colonial Warbook. **At LZ** starts beside the ship. **Atmospheric entry** starts the cockpit descent. Both support the same extraction and orbital flight. From the ground pause screen, **Warbook** displays mission lore and **Title** abandons the current encounter.
 
 ### On foot
 

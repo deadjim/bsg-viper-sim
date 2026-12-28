@@ -1,0 +1,349 @@
+#explore {
+  width: 100%;
+  min-height: 44px;
+  height: clamp(44px, 6.7vh, 64px);
+  margin-top: 9px;
+  font: 800 clamp(12px, 1.28em, 18px) var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.065em;
+  color: #c9f1f4;
+  background: linear-gradient(#19333ef7, #0b1926);
+  border: 1px solid #86cad4;
+  border-radius: 6px;
+  box-shadow: 0 3px 13px #000a;
+}
+#explore:hover {
+  background: #284453;
+}
+#results:not([hidden]) ~ #actions #explore {
+  display: none;
+}
+[data-mobile] #explore {
+  font-size: clamp(10px, 2.85vw, 12px);
+  letter-spacing: 0.028em;
+}
+[data-mobile] #rotate {
+  margin-top: 8px;
+}
+@media (orientation: landscape) {
+  [data-mobile] #actions #explore {
+    height: 44px;
+    margin-top: 6px;
+    font-size: clamp(10px, 2.9vh, 13px);
+  }
+  [data-mobile] #actions .switch {
+    padding-block: 10px;
+    min-height: 44px;
+  }
+  html[data-mobile] #menu {
+    top: 51%;
+  }
+}
+@media (orientation: portrait) {
+  [data-mobile] #menu #actions {
+    top: calc(100% - var(--tray) * 0.53 - var(--bottom) * 0.5);
+  }
+  [data-mobile] #actions #rotate {
+    display: none;
+  }
+}
+body[data-surface='ship'] #hud {
+  display: none;
+}
+#ship {
+  position: fixed;
+  inset: 0;
+  touch-action: none;
+  cursor: grab;
+  --top: max(12px, env(safe-area-inset-top));
+  --bottom: max(16px, env(safe-area-inset-bottom));
+  --left: max(17px, env(safe-area-inset-left));
+  --right: max(17px, env(safe-area-inset-right));
+  --black: #080f15e3;
+  --warm: #f6c07a;
+  --aqua: #9be2eb;
+  font: 500 13px var(--mono);
+  color: #f9f2de;
+}
+#ship:active {
+  cursor: grabbing;
+}
+#ship button,
+#deckLocation,
+#walkKeys {
+  min-height: 44px;
+  touch-action: none;
+  border-radius: 4px;
+  border: 1px solid #a7b8be6b;
+  background: var(--black);
+  box-shadow: 0 2px 8px #0005;
+  padding: 0 14px;
+  white-space: nowrap;
+}
+#ship button {
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+#ship button:hover,
+#ship [aria-pressed='true'] {
+  background: #2a3b42;
+  color: var(--warm);
+}
+#deckLocation,
+#deckTools {
+  position: absolute;
+  top: var(--top);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+#deckLocation {
+  left: var(--left);
+  pointer-events: none;
+  padding: 7px 16px 7px 10px;
+  gap: 12px;
+}
+#deckLocation i {
+  width: 24px;
+  height: 24px;
+  background: repeating-linear-gradient(0deg, #f48645 0 3px, transparent 3px 5px);
+  clip-path: polygon(50% 100%, 0 0, 50% 20%, 100% 0);
+}
+#deckLocation small,
+#shipSheet small {
+  font: 500 11px var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--warm);
+}
+#deckLocation b {
+  display: block;
+  font: 800 15px var(--display);
+  letter-spacing: 0.055em;
+  text-transform: uppercase;
+  margin-top: 2px;
+}
+#deckTools {
+  right: var(--right);
+}
+#ship #deckUse,
+#ship #walking,
+#walkKeys {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--bottom) + 51px);
+  transform: translateX(-50%);
+}
+#ship #deckUse,
+#ship #lockTarget {
+  color: #201404;
+  font: 800 14px var(--display);
+  letter-spacing: 0.08em;
+  background: linear-gradient(#ffdb95, #e6a743);
+  border-color: #ffe7aa;
+  padding: 0 22px;
+}
+#deckUse kbd,
+#lockTarget kbd {
+  border-color: #603c14;
+}
+#ship #walking {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+#ship #walkKeys {
+  bottom: var(--bottom);
+  min-height: 31px;
+  line-height: 30px;
+  pointer-events: none;
+  font-size: 12px;
+  color: #d6dfe2;
+}
+#walkPad,
+#lookPad {
+  position: absolute;
+  bottom: var(--bottom);
+  display: grid;
+  place-items: center;
+  border: 1px solid #ffefcd99;
+  border-radius: 50%;
+  background: #040c1561;
+  box-shadow:
+    inset 0 0 0 6px #060c164a,
+    0 3px 10px #0006;
+  color: #efe6d4;
+  text-shadow: 0 1px 2px black;
+  font-size: 11px;
+}
+#walkPad {
+  left: var(--left);
+  width: clamp(104px, 30vw, 126px);
+  aspect-ratio: 1;
+}
+#walkPad:before {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  border: 2px dashed #fff6;
+  border-radius: 50%;
+}
+#walkPad i {
+  width: 36%;
+  aspect-ratio: 1;
+  background: radial-gradient(circle at 45% 32%, #c2c4c3cb, #323e48eb);
+  border: 1px solid #e5d7b2;
+  border-radius: 50%;
+}
+#lookPad {
+  right: var(--right);
+  width: 98px;
+  aspect-ratio: 1;
+  border-style: dashed;
+  background: #060b132e;
+}
+[data-mobile] #ship #deckUse,
+[data-mobile] #ship #walking {
+  bottom: calc(var(--bottom) + 24px);
+  font-size: 12px;
+}
+#shipSheet {
+  position: absolute;
+  inset: 0;
+  padding: var(--top) var(--right) var(--bottom) var(--left);
+  background: #03080da8;
+  backdrop-filter: blur(4px);
+  cursor: auto;
+  overflow: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+#shipSheet section {
+  width: min(100%, 610px);
+  border: 1px solid #a9c5cf80;
+  border-top: 3px solid var(--warm);
+  margin-top: auto;
+  padding: 21px;
+  background: linear-gradient(110deg, #14202afc, #080f16fa);
+  border-radius: 5px;
+}
+#shipSheet h2 {
+  font: 800 19px var(--display);
+  letter-spacing: 0.045em;
+  text-transform: uppercase;
+  margin: 10px 0 16px;
+}
+#shipSheet section div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+#shipSheet #briefing div {
+  grid-template-columns: repeat(3, 1fr);
+  margin-top: 15px;
+}
+#shipSheet section button {
+  justify-content: start;
+}
+#shipSheet #briefing button {
+  justify-content: center;
+}
+#shipChart button[aria-current='true'] {
+  color: var(--aqua);
+  border-color: currentColor;
+}
+#shipSheet p,
+#shipSheet strong {
+  display: block;
+  font:
+    600 16px/1.38 Barlow,
+    sans-serif;
+  white-space: normal;
+  margin: 14px 0 0;
+  color: #dce4e4;
+  touch-action: pan-y;
+}
+#shipSheet strong {
+  color: var(--aqua);
+}
+#ship #lockTarget {
+  width: 100%;
+  margin-top: 20px;
+}
+#deckClose {
+  margin-bottom: auto;
+}
+@media (max-width: 600px) {
+  #ship {
+    --left: max(9px, env(safe-area-inset-left));
+    --right: max(9px, env(safe-area-inset-right));
+    font-size: 11px;
+  }
+  #ship #deckLocation {
+    padding: 6px 9px;
+  }
+  #deckLocation b {
+    font-size: 11px;
+  }
+  #deckLocation small {
+    font-size: 9px;
+  }
+  #deckLocation i {
+    display: none;
+  }
+  #deckTools {
+    gap: 4px;
+  }
+  #ship #deckTools button {
+    padding: 0 9px;
+  }
+  [data-mobile] #ship #deckUse,
+  [data-mobile] #ship #walking {
+    bottom: calc(var(--bottom) + 136px);
+  }
+  #shipSheet section {
+    padding: 14px;
+  }
+  #shipSheet section div {
+    grid-template-columns: 1fr;
+  }
+  #shipSheet section button {
+    padding: 0 5px;
+  }
+}
+@media (max-height: 500px) {
+  #shipSheet {
+    gap: 5px;
+    --top: max(5px, env(safe-area-inset-top));
+    --bottom: max(5px, env(safe-area-inset-bottom));
+  }
+  #shipSheet section {
+    padding: 9px 15px;
+    width: min(100%, 750px);
+  }
+  #shipSheet h2 {
+    margin: 5px 0;
+    font-size: 15px;
+  }
+  #shipSheet #briefing div,
+  #ship #lockTarget,
+  #shipSheet p,
+  #shipSheet strong {
+    margin-top: 7px;
+  }
+  #shipSheet p,
+  #shipSheet strong {
+    font-size: 14px;
+    line-height: 1.3;
+  }
+}
+#deckExit {
+  display: block;
+  color: #a8d1d9;
+  font: 500 11px var(--mono);
+  letter-spacing: 0.08em;
+}
+#deckExit:not(:empty) {
+  margin-top: 3px;
+}

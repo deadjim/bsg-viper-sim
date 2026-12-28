@@ -1,0 +1,100 @@
+#bayGuidance {
+  position: fixed;
+  top: clamp(14px, 3.5vh, 36px);
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  color: #e6eff8;
+  background: #060d16eb;
+  font: 500 13px/1.4 var(--mono);
+  border: 1px solid #afbec15f;
+  border-radius: 7px;
+  box-shadow: 0 3px 12px #0005;
+  white-space: pre;
+}
+#bayGuidance div {
+  padding: 3px 16px;
+  text-align: center;
+}
+#bayGuidance span {
+  display: block;
+}
+#bayGuidance span:first-child {
+  color: #ffcb7c;
+  letter-spacing: 0.045em;
+}
+#bayGuidance button {
+  min-height: 44px;
+  min-width: 88px;
+  padding: 0 14px;
+  border-left: 1px solid #afbec146;
+  background: #23313d;
+  border-radius: 0 6px 6px 0;
+  touch-action: none;
+  color: #daebf6;
+}
+#bayGuidance button.auto {
+  background: #ffca72;
+  color: #12191d;
+}
+body:has(#manual:not([hidden])) #bayGuidance,
+body[data-recovery] :is(#camera, #restart, #fire, #turbo, .rocker, #station) {
+  display: none;
+}
+body[data-recovery] #weapons {
+  width: 44px;
+}
+html[data-mobile] #bayGuidance {
+  top: calc(4px + env(safe-area-inset-top));
+  font-size: 11px;
+}
+html[data-mobile] #bayGuidance div {
+  padding: 3px 9px;
+}
+@media (orientation: portrait), (max-width: 710px) {
+  html[data-mobile] #bayGuidance {
+    top: auto;
+    bottom: calc(var(--tray) + 4px);
+  }
+}
+@media (max-width: 950px) {
+  html:not([data-mobile]) #bayGuidance {
+    left: 12px;
+    transform: none;
+  }
+}
+body[data-recovery] header {
+  justify-content: flex-end;
+}
+@media (max-width: 730px) {
+  html:not([data-mobile]) #bayGuidance {
+    top: auto;
+    bottom: 8px;
+  }
+}
+html[data-mobile] #bayGuidance {
+  font-size: 13px;
+}
+@media (orientation: portrait) {
+  html[data-mobile] #bayGuidance {
+    bottom: auto;
+    top: calc(100% - var(--tray) + 5px);
+    font-size: clamp(12px, 3.4vw, 14px);
+  }
+  [data-mobile] body[data-recovery] :is(#steer, #weapons) {
+    bottom: var(--bottom);
+  }
+}
+@media (orientation: landscape) {
+  [data-mobile] body[data-recovery] #stick {
+    width: clamp(110px, 31vh, 142px);
+  }
+  [data-mobile] body[data-recovery] #steer {
+    width: clamp(135px, 38vh, 160px);
+    height: 150px;
+  }
+}
+body[data-surface='ship'] #bayGuidance {
+  display: none;
+}

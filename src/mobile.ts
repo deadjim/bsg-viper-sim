@@ -208,7 +208,7 @@ export class MobileUI {
         el('#results p').textContent = `WAVE ${wave}   /   ${kills} RAIDERS DESTROYED`
         el('#launch span').textContent = phase === 'clear' ? 'Next wave' : 'Relaunch'
       }
-      if (phase === 'idle') el('#launch span').textContent = 'Launch Sortie (Galactica)'
+      if (phase === 'idle') el('#launch span').textContent = 'Launch Sortie (Tube)'
       el('#location').textContent = phase === 'idle' || phase === 'launch' ? 'TUBE 01' : 'WAVE ' + String(wave).padStart(2,'0')
       el('#status').textContent = phase === 'flight' ? raiders.length + (raiders.length === 1 ? ' hostile' : ' hostiles') :
         phase === 'idle' ? 'Standby' : phase === 'launch' ? 'Launching' : phase === 'clear' ? 'Secure' : 'Signal lost'

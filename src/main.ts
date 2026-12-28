@@ -1,3 +1,6 @@
+import { Recovery } from './recovery'
+import { Ship } from './deck/ship'
+import { rooms, type Area } from './deck/plan'
 import { Orbit } from './orbit'
 import { picker } from './ground/start'
 import { play, prepare } from './ground/play'
@@ -71,6 +74,13 @@ const completed = new Set<Planet>()
 // A transit owns the controls between the orbital and local coordinate
 // systems. New destinations can hand off here without changing Flight.
 let transit: { planet: Planet; age: number; prep: ReturnType<typeof prepare>; step: number } | undefined
+const recovery = new Recovery(scene, s, () => sound.clamps())
+function cockpitControls() {
+  ui.input.reset()
+  ui.chase = false
+  document.body.classList.remove('chase')
+  document.querySelector('#camera')?.setAttribute('aria-pressed', 'false')
+}
 const orbit = new Orbit(
   scene,
   s,
@@ -83,6 +93,11 @@ const orbit = new Orbit(
     radio.play('fly')
   },
   completed,
+  (side, auto) => {
+    cockpitControls()
+    recovery.begin(side, auto)
+  },
+  recovery,
 )
 const glass = document.querySelector<HTMLCanvasElement>('#hud')!
 const glassCtx = glass.getContext('2d')!
@@ -108,6 +123,67 @@ const cockpitView: CockpitView = (view, land, time) => {
   )
   cockpit.overlay(post.renderer, scene, true, ui.film, surface?.planet ?? transit?.planet)
   glass.style.opacity = String(view.opacity)
+}
+
+let ship: Ship | undefined
+let exiting = 0
+function board(target: Planet) {
+  post.releaseDeck()
+  delete document.body.dataset.surface
+  cockpitControls()
+  orbit.selected = target
+  orbit.cruise = false
+  const { kills, shots, wave } = s
+  flight.launch(true)
+  Object.assign(s, { kills, shots, wave })
+  sound.clamps()
+  ui.refresh()
+  const deckScale = scale
+  resize()
+  if (scale > deckScale) post.resize((scale = deckScale))
+  camera.fov = 65
+  shake = flash = damage = boost = 0
+  updateCamera(0)
+  drawFlight(0, ui.input.read())
+  previous = performance.now()
+}
+function prepareDeck() {
+  return (ship ??= new Ship(post, completed, ui, board, (event) => {
+    if (event === 'mute') {
+      sound.muted = !sound.muted
+      document.getElementById('audio')!.setAttribute('aria-pressed', String(sound.muted))
+    }
+    sound.deck(event)
+  }))
+}
+function explore() {
+  orbit.hide()
+  cockpitControls()
+  document.body.dataset.surface = 'ship'
+  sound.unlock()
+  sound.deck('mute')
+  prepareDeck().enter()
+  const previousScale = scale
+  resize()
+  if (!params.has('deckPlate')) {
+    if (previousScale < scale) post.resize((scale = previousScale))
+    ship!.update(0)
+  }
+  previous = performance.now()
+}
+document.getElementById('explore')!.onclick = () => explore()
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyX' && !e.repeat && !document.body.dataset.surface && !ui.paused && s.phase === 'idle')
+    explore()
+})
+function drawRecovery(input: ReturnType<typeof ui.input.read>) {
+  const low = scale < 0.75
+  space.update(s, false, ui.film, low)
+  tube.update(s, true)
+  cockpit.update(s, false, input, mobile || low)
+  if (low) post.draw(s.time, ui.film, 0, recovery.flash, 0)
+  else post.deck(scene, camera, s.time, ui.film, recovery.flash)
+  cockpit.overlay(post.renderer, scene, mobile || low, ui.film)
 }
 
 function enter(planet: Planet, entry: boolean, prep?: ReturnType<typeof prepare>) {
@@ -183,7 +259,7 @@ function resize() {
   budget = Math.min(1.6, devicePixelRatio, Math.sqrt(pixels / (innerWidth * viewHeight())))
   scale = budget
   if (surface) surface.resize()
-  else if (!document.body.dataset.surface || transit) post.resize(scale)
+  else if (!document.body.dataset.surface || transit || ship?.active || exiting > 0) post.resize(scale)
   hud.resize()
   camera.aspect = innerWidth / viewHeight()
   camera.updateProjectionMatrix()
@@ -246,9 +322,50 @@ function updateCamera(dt: number) {
   camera.rotateZ(tremor * 0.086 * Math.sin(s.time * 59))
 }
 
+function drawFlight(dt: number, input: ReturnType<typeof ui.input.read>) {
+  tube.update(s, scale < 0.75)
+  cockpit.update(s, ui.chase, input, mobile || scale < 0.75)
+  space.update(s, ui.chase, ui.film, scale < 0.75)
+  effects.update(s, camera, dt, scale < 0.75)
+  post.draw(s.time, ui.film, damage, flash, boost)
+  hud.draw(s, camera, ui.input, ui.chase, scale < 0.75)
+  if (clearing > 0) {
+    atmosphere(glassCtx, clearing, clearing * 0.28, 1 - clearing)
+    clearing = Math.max(0, clearing - dt * 1.4)
+  }
+  cockpit.overlay(post.renderer, scene, mobile || scale < 0.75, ui.film)
+  glass.style.opacity = ''
+}
+
 function frame(now: number) {
   const elapsed = (now - previous) / 1000
   previous = now
+  // Stay in the recovery sequence while climbing over the cockpit sill
+  // and descending the same service stairs that are visible on foot.
+  if (exiting > 0) {
+    const tick = T.MathUtils.clamp(elapsed, 0, 0.12)
+    s.time += tick
+    exiting = Math.min(1, exiting + tick / 3.45)
+    ship!.disembark(exiting, tick)
+    if (exiting === 1) {
+      exiting = 0
+      recovery.finish()
+      cockpitControls()
+      ship!.enter()
+    }
+    frames++
+    requestAnimationFrame(frame)
+    return
+  }
+  if (ship?.active) {
+    adapt(elapsed)
+    const tick = T.MathUtils.clamp(elapsed, 0, 0.16)
+    s.time += tick
+    ship.update(tick)
+    frames++
+    requestAnimationFrame(frame)
+    return
+  }
   if (transit) {
     const dt = T.MathUtils.clamp(elapsed, 0, 0.095)
     transit.age += dt
@@ -301,6 +418,27 @@ function frame(now: number) {
     requestAnimationFrame(frame)
     return
   }
+  if (recovery.active) {
+    adapt(elapsed)
+    const done = recovery.update(T.MathUtils.clamp(elapsed, 0, 0.12), input, camera)
+    sound.update(s, false)
+    if (!done) drawRecovery(input)
+    if (done) {
+      cockpitControls()
+      sound.deck('mute')
+      document.body.dataset.surface = 'ship'
+      const previousScale = scale
+      prepareDeck()
+      resize()
+      post.resize((scale = Math.min(previousScale, scale)))
+      exiting = 0.0001
+      ship!.disembark(0, 0)
+      previous = performance.now()
+    }
+    frames++
+    requestAnimationFrame(frame)
+    return
+  }
   const inTube = s.phase === 'launch'
   const dt = T.MathUtils.clamp(elapsed, 0, inTube ? 0.45 : 0.1)
   flight.step(dt, input)
@@ -318,18 +456,7 @@ function frame(now: number) {
     return
   }
   adapt(elapsed)
-  tube.update(s, scale < 0.75)
-  cockpit.update(s, ui.chase, input, mobile || scale < 0.75)
-  space.update(s, ui.chase, ui.film, scale < 0.75)
-  effects.update(s, camera, dt, scale < 0.75)
-  post.draw(s.time, ui.film, damage, flash, boost)
-  hud.draw(s, camera, ui.input, ui.chase, scale < 0.75)
-  if (clearing > 0) {
-    atmosphere(glassCtx, clearing, clearing * 0.28, 1 - clearing)
-    clearing = Math.max(0, clearing - dt * 1.4)
-  }
-  cockpit.overlay(post.renderer, scene, mobile || scale < 0.75, ui.film)
-  glass.style.opacity = ''
+  drawFlight(dt, input)
   frames++
   requestAnimationFrame(frame)
 }
@@ -340,7 +467,11 @@ if (new URLSearchParams(location.search).has('telemetry')) {
   Object.defineProperty(window, 'viper', {
     get: () => ({
       frames,
-      phase: surface?.phase ?? s.phase,
+      phase: ship?.active ? 'ship' : recovery.active ? 'recovery' : (surface?.phase ?? s.phase),
+      deck: ship?.telemetry(),
+      recovery: recovery.telemetry(),
+      disembarking: exiting,
+      scale,
       transit: !!transit,
       selected: orbit.selected,
       distance: orbit.distance,
@@ -369,7 +500,28 @@ if (new URLSearchParams(location.search).has('telemetry')) {
   })
 }
 // Opt-in proof session. Drive the real flight model once, never from wall time.
-if (params.has('plate')) {
+if (params.has('deckPlate')) {
+  document.fonts.ready.then(() =>
+    requestAnimationFrame(() => {
+      const take = (mode: string) => {
+        if (mode === 'approach') {
+          recovery.plate(camera)
+          ui.refresh()
+          post.resize(mobile ? 1.2 : 1.4)
+          drawRecovery(ui.input.read())
+        } else if (rooms.includes(mode as Area)) {
+          if (recovery.active) recovery.finish()
+          explore()
+          post.resize(mobile ? 1.35 : 1.4)
+          ship!.plate(mode as Area)
+        }
+        document.body.dataset.ready = mode
+      }
+      window.addEventListener('deckPlate', (event) => take((event as CustomEvent<string>).detail))
+      take(params.get('deckPlate')!)
+    }),
+  )
+} else if (params.has('plate')) {
   const mode = params.get('plate')!
   const world = params.get('assault') as Planet
   enter(Object.hasOwn(fronts, world) ? world : 'caprica', ['landing', 'entry'].includes(mode))

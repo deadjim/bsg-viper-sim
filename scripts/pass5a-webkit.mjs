@@ -8,7 +8,7 @@ import { preview } from 'vite'
 
 const round = process.argv[2]
 assert.match(round || '', /^[1-5]$/, 'Usage: node scripts/pass5a-webkit.mjs ROUND')
-const dir = (process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/eyes'
+const dir = (process.env.PASS5B ? 'verification/pass5b-round-' : process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/eyes'
 mkdirSync(dir, { recursive: true })
 const base = '/bsg-viper-sim/'
 const server = await preview({ base, preview: { host: '127.0.0.1', port: 4332 } })

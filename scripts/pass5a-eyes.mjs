@@ -21,7 +21,9 @@ assert(
   /^[1-5]$/.test(round) && cases.every((k) => Object.hasOwn(plans, k)),
   'Usage: node scripts/pass5a-eyes.mjs N [desktop|landscape|portrait|mission|repeat|freeflight ...]',
 )
-const dir = (process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/eyes'
+const dir = process.env.PASS5B
+  ? 'verification/pass5b-round-' + round + '/eyes/planets'
+  : (process.env.PASS5A2 ? 'verification/pass5a2-round-' : 'verification/pass5a-round-') + round + '/eyes'
 mkdirSync(dir, { recursive: true })
 const server = await preview({ base: '/', preview: { host: '127.0.0.1', port: 4328 } })
 const base = server.resolvedUrls.local[0]
@@ -262,7 +264,7 @@ async function play(name) {
       report.navigations.slice(),
     )
     const titles = await hit('title', 'launch', 'assault')
-    check('primary launch', /Launch Sortie.*Galactica/i.test(titles.launch.text))
+    check('primary launch', /Launch Sortie.*Tube/i.test(titles.launch.text))
     await snap('title')
     if (trips) {
       await repeatSorties({ page, cdp, kb, phase, until, read, check, snap, report, trips })
@@ -321,7 +323,7 @@ async function play(name) {
         fight.shots > 0 && !fight.film && Math.abs(fight.orientation[1]) > 0,
         fight.shots,
       )
-      const choices = ['kobol', 'carillon', 'caprica']
+      const choices = ['kobol', 'carillon', 'galactica', 'caprica']
       for (const [index, p] of choices.entries()) {
         await key(index === 1 ? 'Tab' : 'p', 'navPlanet')
         check('target ' + p, (await read()).v.selected === p)
@@ -669,7 +671,7 @@ async function repeatSorties({ page, cdp, kb, phase, until, read, check, snap, r
   })
   for (const [i, target] of trips.entries()) {
     const label = 'trip ' + (i + 1) + ' ' + target
-    for (let j = 0; j < 2 && (await read()).v.selected !== target; j++) await kb.press('Tab')
+    for (let j = 0; j < 3 && (await read()).v.selected !== target; j++) await kb.press('Tab')
     check(label + ' selected', (await read()).v.selected === target)
     await kb.press('l')
     await phase('entry')

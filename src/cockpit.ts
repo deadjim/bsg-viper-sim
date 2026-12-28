@@ -270,6 +270,7 @@ export class Cockpit {
   }
   private cached?: ReturnType<Cockpit['bake']>
   private chasing = false
+  private opening = false
   private hud = document
     .querySelector<HTMLCanvasElement>('#hud')!
     .getContext('2d', { willReadFrequently: true })!
@@ -379,6 +380,7 @@ export class Cockpit {
 
   overlay(renderer: T.WebGLRenderer, scene: T.Scene, lowDetail: boolean, film: boolean, world?:Planet) {
     const c = this.hud
+    lowDetail &&= !this.opening
     this.root.visible = !this.chasing && !lowDetail
     if (!lowDetail || this.chasing) return
     if (this.cached?.base.width !== c.canvas.width || this.cached.base.height !== c.canvas.height)
@@ -430,6 +432,9 @@ export class Cockpit {
 
   update(s: State, chase: boolean, input: Controls, lowDetail = false) {
     this.chasing = chase
+    const open = s.bay?.canopy ?? 0
+    this.opening = open > 0
+    lowDetail &&= !this.opening
     this.root.visible = !chase && !lowDetail
     const dt = s.time - this.last
     this.last = s.time
@@ -442,7 +447,8 @@ export class Cockpit {
     // Keep the crown fixed and bring the feet of the bows down to the
     // scaled coaming when the flight deck is narrow.
     this.frame.scale.y = 1 + (1 - size) * .33
-    this.frame.position.y = (1 - this.frame.scale.y) * 422
+    this.frame.position.y = (1 - this.frame.scale.y) * 422 + open * 740
+    this.frame.position.z = open * 600
     this.panel.scale.set(size, size, 1)
     this.panel.position.y = (size - 1) * 450
     // Match the lower end of the taper to the crash pad on narrow displays.

@@ -6,6 +6,7 @@ import type { Planet } from './brief'
 // onto the emulsion before exposure. Grain is added after the display curve.
 // The same path treats the sky, armor, hull, rifle and smoke together.
 const stock = {
+  ship: [0.98, 1, 1.02],
   caprica: [0.93, 0.98, 1.03],
   kobol: [1.04, 1.01, 0.97],
   carillon: [1.02, 0.97, 1.03],
@@ -20,6 +21,7 @@ export class Negative {
       depthMap: { value: this.depth },
       pixel: { value: new T.Vector2() },
       clock: { value: 0 },
+      flash: { value: 0 },
       tint: { value: new T.Vector3() },
       film: { value: false },
     },
@@ -33,7 +35,7 @@ export class Negative {
       varying vec2 coord;
       uniform sampler2D frame, depthMap;
       uniform vec2 pixel;
-      uniform float clock;
+      uniform float clock, flash;
       uniform vec3 tint;
       uniform bool film;
       vec3 readFrame(vec2 p) { return texture2D(frame,coord + p*pixel).rgb; }
@@ -95,7 +97,7 @@ export class Negative {
         c=mix(c,vec3(dot(c,vec3(.24,.65,.11))),.105);
         c*=tint*(1.-smoothstep(.08,1.94,dot(p,p))*.38);
         if(film)c*=vec3(1.105,1.01,.885);
-        gl_FragColor=vec4(c,1.);
+        gl_FragColor=vec4(c+vec3(.62,.76,1.)*flash,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
         float g=noise(gl_FragCoord.xy+floor(clock*24.)*1.173)-.5;
@@ -105,7 +107,7 @@ export class Negative {
   private quad = new FullScreenQuad(this.sheet)
   constructor(
     private render: T.WebGLRenderer,
-    planet: Planet,
+    planet: Planet | 'ship',
   ) {
     this.sheet.uniforms.tint.value.fromArray(stock[planet])
   }
@@ -126,9 +128,10 @@ export class Negative {
     }
     this.render.clear()
   }
-  expose(time: number, film: boolean) {
+  expose(time: number, film: boolean, flash = 0) {
     if (!this.render.getRenderTarget()) return
     this.render.setRenderTarget(null)
+    this.sheet.uniforms.flash.value = flash
     this.sheet.uniforms.clock.value = time
     this.sheet.uniforms.film.value = film
     this.quad.render(this.render)

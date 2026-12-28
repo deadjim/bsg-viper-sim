@@ -4,10 +4,15 @@ import type { State } from './shared'
 import type { Planet } from './ground/brief'
 import { makeWorlds, makeConvoy, worlds } from './orbitWorlds'
 import './orbit.css'
+import type { Recovery } from './recovery'
+import { inbound, mouth, station } from './bayCourse'
 import { preheat } from './ground/weathering'
 
 const names = Object.keys(worlds) as Planet[]
-const altitude = (s: State, p: Planet) => s.pos.distanceTo(worlds[p].center) - worlds[p].radius
+type Destination = Planet | 'galactica'
+const destinations: Destination[] = [...names, 'galactica']
+const altitude = (s: State, p: Destination) =>
+  p === 'galactica' ? s.pos.distanceTo(mouth(station(s))) : s.pos.distanceTo(worlds[p].center) - worlds[p].radius
 const earlyEntry = 620,
   entry = 235
 const up = new T.Vector3(0, 1, 0)
@@ -28,14 +33,14 @@ function range(m: number) {
 }
 
 export class Orbit {
-  selected: Planet = 'caprica'
+  selected: Destination = 'caprica'
   cruise = false
   private worlds = makeWorlds()
   private convoy = makeConvoy()
   private panel = document.createElement('div')
   private nav = document.createElement('button')
   private approach = document.createElement('button')
-  private tags = new Map<Planet, HTMLDivElement>()
+  private tags = new Map<Destination, HTMLDivElement>()
   private velocity = 0
   private active = false
 
@@ -44,12 +49,14 @@ export class Orbit {
     private s: State,
     private enter: (p: Planet) => void,
     private completed: Set<Planet>,
+    private recover: (side: number, auto: boolean) => void,
+    private recovery: Recovery,
   ) {
     scene.add(this.worlds.group, this.convoy)
     this.worlds.group.visible = this.convoy.visible = false
     this.panel.id = 'orbital'
     this.panel.hidden = true
-    for (const planet of names) {
+    for (const planet of destinations) {
       const tag = document.createElement('div')
       tag.className = 'orbit-tag'
       this.panel.append(tag)
@@ -59,7 +66,7 @@ export class Orbit {
     bar.id = 'orbit-strip'
     this.nav.id = 'navPlanet'
     this.approach.id = 'approach'
-    this.nav.title = 'Next planet (P / Tab)'
+    this.nav.title = 'Next destination (P / Tab)'
     this.nav.onclick = () => this.cycle()
     this.approach.onclick = () => this.assist()
     bar.append(this.nav, this.approach)
@@ -89,13 +96,21 @@ export class Orbit {
 
   private cycle() {
     if (!this.ready) return
-    this.selected = names[(names.indexOf(this.selected) + 1) % names.length]
+    this.selected = destinations[(destinations.indexOf(this.selected) + 1) % destinations.length]
     this.cruise = false
     this.controls()
   }
 
+  private recoverAt(side: number, auto: boolean) {
+    this.selected = 'galactica'
+    this.cruise = false
+    this.hide()
+    this.recover(side, auto)
+  }
+
   private assist() {
     if (!this.ready) return
+    if (this.selected === 'galactica') return this.recoverAt(station(this.s), true)
     if (this.distance <= earlyEntry) return this.arrive(this.selected)
     this.velocity = this.s.speed
     this.cruise = !this.cruise
@@ -104,6 +119,7 @@ export class Orbit {
   }
 
   hide() {
+    this.recovery.beacons(false)
     this.active = false
     this.panel.hidden = true
   }
@@ -135,6 +151,7 @@ export class Orbit {
   }
 
   private flyAssist(dt: number, camera: T.PerspectiveCamera) {
+    if (this.selected === 'galactica') return
     const s = this.s,
       center = worlds[this.selected].center
     // Keep the camera offset and bank established by the cockpit/chase rig.
@@ -159,7 +176,7 @@ export class Orbit {
     const p = this.selected.toUpperCase()
     label(this.nav, mobile ? 'NAV  ›' : 'P / TAB   NAV  ›')
     const inRange = this.distance <= earlyEntry
-    const action = inRange ? 'LAND ON' : this.cruise ? 'CANCEL' : 'CRUISE TO'
+    const action = inRange || this.selected === 'galactica' ? 'LAND ON' : this.cruise ? 'CANCEL' : 'CRUISE TO'
     label(this.approach, (mobile ? '' : 'L   ') + action + ' ' + p)
     this.approach.classList.toggle('in-range', inRange)
   }
@@ -170,21 +187,22 @@ export class Orbit {
     const focal = h * 0.5 * camera.projectionMatrix.elements[5]
     const top = mobile ? 71 : Math.max(95, h * 0.12)
     const bottom = mobile && innerWidth > innerHeight ? h * 0.44 : h * 0.61
-    const occupied: [number, number][] = []
+    const occupied: [number, number, number][] = []
     // Selected worlds keep a bearing cue even when behind the ship.
-    const ordered = [this.selected, ...names.filter((p) => p !== this.selected)]
+    const ordered = [this.selected, ...destinations.filter((p) => p !== this.selected)]
     for (const p of ordered) {
       const tag = this.tags.get(p)!
       const active = p === this.selected
-      const { center, radius } = worlds[p]
+      const bay = p === 'galactica'
+      const { center, radius } = bay ? { center: mouth(station(this.s)), radius: 15 } : worlds[p]
       local.copy(center).applyMatrix4(camera.matrixWorldInverse)
       const k = focal / Math.max(0.001, -local.z)
       const x = w * 0.5 + local.x * k,
         y = h * 0.5 - local.y * k
       const off = local.z >= 0 || x < 0 || x > w || y < 0 || y > h * 0.71
-      tag.hidden = off && !active
+      tag.hidden = (off || (bay && this.s.pos.distanceTo(center) > 1500)) && !active
       if (tag.hidden) continue
-      const half = mobile ? 60 : 74
+      const half = bay ? (mobile ? 103 : 117) : (mobile ? 60 : 74)
       const left = clamp(x, half, w - half)
       let line = clamp(y - k * radius - (mobile ? 13 : 19), top, bottom)
       const arrow = off
@@ -198,18 +216,18 @@ export class Orbit {
         : ''
       const step = mobile ? 22 : 27
       const blocked = () =>
-        occupied.some(([a, b]) => Math.abs(a - left) < 2 * half && Math.abs(b - line) < step)
+        occupied.some(([a, b, width]) => Math.abs(a - left) < width + half && Math.abs(b - line) < step)
       for (let j = 0; j < 3 && blocked(); j++) line = line + step > bottom ? top : line + step
       if (blocked()) {
         tag.hidden = true
         continue
       }
-      occupied.push([left, line])
-      const done = this.completed.has(p)
+      occupied.push([left, line, half])
+      const done = !bay && this.completed.has(p)
       label(
         tag,
         (done ? arrow + '✓ ' : arrow || (active ? '◆ ' : '◇ ')) +
-          p.toUpperCase() +
+          (bay ? 'GALACTICA LANDING BAY' : p.toUpperCase()) +
           '  ' +
           range(altitude(this.s, p)),
       )
@@ -229,7 +247,10 @@ export class Orbit {
       return
     }
     this.active = true
+    this.recovery.beacons(true)
     if (this.cruise) this.flyAssist(dt, camera)
+    const side = inbound(this.s)
+    if (side && !this.cruise) return this.recoverAt(side, false)
     for (const planet of names) if (altitude(this.s, planet) <= entry) return this.arrive(planet)
     camera.updateMatrixWorld()
     this.panel.hidden = false
