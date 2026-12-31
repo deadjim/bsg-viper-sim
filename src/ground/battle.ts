@@ -119,6 +119,10 @@ export class Battle {
     for (const [w, h, d, z] of [
       [2.87, 2.8, 4.4, 1.15],
       [1.3, 2.1, 5.6, -3.75],
+      [2.74, 1.27, 1.62, -1.85], // inboard cannon fairings
+      [4.14, 0.93, 1.71, -0.21], // swept inner wing, ahead of the clipped tips
+      [5.41, 0.72, 1.07, 0.1],
+      [6.4, 0.52, 0.75, 0.27],
       [6.4, 1.36, 2.35, 1.8],
     ])
       this.walls.push(new Box3().setFromCenterAndSize(lz.clone().add(new V(0, h / 2, z)), new V(w, h, d)))

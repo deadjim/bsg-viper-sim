@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { makeViper, rng } from '../models'
+import { skids, standHeight } from '../viper/layout'
 import type { Room } from './kit'
 import { apron, cylinderWear, pressureDial } from './bayPaint'
 
@@ -246,55 +247,7 @@ function serviceSteps(r: Room, pool: Spill) {
 }
 
 function parked(r: Room, pool: Spill) {
-  const { ship, hinge, plumes, exhaust } = makeViper(true)
-  for (const { core, flare } of plumes) {
-    ship.remove(core, flare)
-    core.geometry.dispose()
-    flare.material.dispose()
-  }
-  exhaust.dispose()
-  for (const child of [...ship.children]) if (!child.visible) ship.remove(child)
-  // Glass needs an inner surface once the rear canopy hinge is raised.
-  hinge.traverse((o) => {
-    if (o instanceof T.Mesh && o.material.envMap) {
-      const glass = o.material.clone()
-      glass.side = T.DoubleSide
-      glass.transparent = true
-      glass.opacity = 0.78
-      glass.depthWrite = false
-      o.material = glass
-    }
-  })
-  noseCap(ship)
-  // Average adjacent panel normals on the parked fighter only. Keep the
-  // canopy frame, guns, vent slots and aft compressor rings hard-edged.
-  ship.traverse((o) => {
-    if (!(o instanceof T.Mesh)) return
-    o.castShadow = !o.material.transparent
-    o.receiveShadow = true
-    const geo = o.geometry as T.BufferGeometry
-    const pos = geo.attributes.position,
-      n = geo.attributes.normal
-    if (!pos || !n) return
-    const normals = new Map<string, T.Vector3>()
-    const key = (i: number) => [pos.getX(i), pos.getY(i), pos.getZ(i)].join(',')
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getZ(i) > -1.74 || Math.abs(pos.getX(i)) > 0.84 || pos.getY(i) > 0.7) continue
-      const k = key(i),
-        v = normals.get(k) ?? new T.Vector3()
-      normals.set(k, v.add(new T.Vector3().fromBufferAttribute(n, i)))
-    }
-    for (let i = 0; i < pos.count; i++) {
-      if (pos.getZ(i) > -1.74) continue
-      const v = normals.get(key(i))
-      if (!v) continue
-      const u = new T.Vector3().fromBufferAttribute(n, i)
-      if (u.dot(v.normalize()) > 0.54) {
-        u.lerp(v, 0.83).normalize()
-        n.setXYZ(i, u.x, u.y, u.z)
-      }
-    }
-  })
+  const { ship, openCanopy } = makeViper(true)
   const locations = [
     [-5.6, 8],
     [10, 8],
@@ -303,45 +256,19 @@ function parked(r: Room, pool: Spill) {
   ]
   for (const [i, [x, z]] of locations.entries()) {
     const fighter = i ? ship.clone() : ship
-    fighter.position.set(x, 2.07, z)
+    fighter.position.set(x, standHeight, z)
     fighter.rotation.y = Math.PI
     fighter.userData.dynamic = true
     r.root.add(fighter)
     r.block(x, z - 0.84, 8, 6.47)
+    r.block(x, z + 2.73, 3.49, 1.28)
     r.block(x, z + 5.14, 1.55, 6.24)
     pool(x, z, 13.9, 10.95, 0, 0.86)
     pool(x, z + 3.38, 5.4, 11.6, 0, 0.75)
     pool(x + 0.36, z + 5.8, 3.12, 7.68, 0, 0.49)
-    for (const [dx, dz] of [
-      [0, 4.4],
-      [1.05, -2.25],
-      [-1.05, -2.25],
-    ]) {
-      pool(x + dx, z + dz, 1.9, 2.8, 0, 0.92)
-    }
+    for (const [dx, dz] of skids) pool(x - dx, z - dz, 1.9, 2.8, 0, 0.92)
   }
-  hinge.rotation.x = 1.03
-  for (const side of sides) {
-    const xx = -5.6 + side * 0.64
-    pipe(r, [xx, 2.87, 9.4], [xx, 3.53, 8.49], 0.026, 'chrome')
-    pipe(r, [xx, 2.87, 9.4], [xx, 3.23, 8.9], 0.048, iron)
-  }
-
-  // Fuselage access panels on the exposed starboard shoulder. The lettering
-  // and fasteners follow the subtle taper from the nose to the windscreen.
-  const cheek = r.group(-4.986, 1.968, 13.21, half - 0.039)
-  const jet = r.group(0, 0, 0, 0, cheek)
-  jet.rotation.z = 0.035
-  r.sign('GALACTICA', 0.96, -0.024, 0.015, 0.88, 0.133, 'transparent', '#3b3935', jet)
-  r.sign('V   •   01', 1.77, -0.024, 0.022, 0.43, 0.129, 'transparent', '#353433', jet)
-  r.box(-0.41, -0.019, 0.018, 0.54, 0.274, 0.024, putty, 0.01, jet)
-  r.box(-0.41, -0.019, 0.036, 0.498, 0.232, 0.033, iron, 0.013, jet)
-  for (let k = 0; k < 6; k++)
-    r.box(-0.59 + 0.072 * k, -0.019, 0.061, 0.036, 0.167, 0.021, graphite, 0.003, jet).rotation.z = 0.23
-  for (let j = 0; j < 5; j++) r.box(-1.13 + j * 0.044, -0.028, 0.032, 0.025, 0.079, 0.021, red, 0, jet)
-  for (const x of [-0.632, -0.177, 0.12, 0.186, 1.537, 1.96]) {
-    for (const y of [0.111, -0.142]) pipe(r, [x, y, 0.009], [x, y, 0.054], 0.013, iron, jet)
-  }
+  openCanopy(1.03)
   // Retractable pneumatic line and machined connector.
   hose(
     r,
@@ -358,7 +285,6 @@ function parked(r: Room, pool: Spill) {
   pipe(r, [-6.24, 2.91, 6.56], [-6.31, 3.14, 6.56], 0.092, 'brass')
   for (const y of [0.03, 0.12])
     pipe(r, [-6.24 - y * 0.3, 2.91 + y, 6.56], [-6.25 - y * 0.3, 2.94 + y, 6.56], 0.1, iron)
-  serviceFittings(r)
   serviceSteps(r, pool)
 }
 
@@ -1283,198 +1209,4 @@ function details(r: Room) {
   }
   alerts.push([0, 2.03, -45, 4.6, 4.6, 0x98c1fd, 0.17])
   scatter(r, alerts)
-}
-
-// Deck-only forward fairing. Its scarf joint follows the steep diagonal
-// cut of the 1978 full-size prop, with a thin rolled lip across the top.
-// Keep the existing enamel and match the aft ring to the loft at -7.49.
-function noseCap(ship: T.Group) {
-  const body = ship.children.find((o) => o instanceof T.Mesh && o.geometry.attributes.position.getZ(0) < -8)
-  if (!(body instanceof T.Mesh)) return
-  const p = body.geometry.attributes.position
-  const keep: number[] = []
-  for (let i = 0; i < p.count; i += 3) {
-    if (Math.min(p.getZ(i), p.getZ(i + 1), p.getZ(i + 2)) > -7.5) keep.push(i, i + 1, i + 2)
-  }
-  body.geometry.setIndex(keep)
-
-  // Right half, from keel to crown. Aft x/y and corresponding x/y on
-  // the inclined front face. Add vertices along the straight edges for
-  // the rounded bends at the sides and the narrow red dorsal stripe.
-  const halfProfile = [
-    [0, -0.62, 0, -0.597],
-    [0.34775, -0.62, 0.304, -0.597],
-    [0.441375, -0.5052, 0.412, -0.524],
-    [0.535, -0.3904, 0.466, -0.382],
-    [0.535, -0.21, 0.47, -0.214],
-    [0.535, -0.0296, 0.456, -0.068],
-    [0.441375, 0.0852, 0.417, 0.03],
-    [0.34775, 0.2, 0.342, 0.085],
-    [0.204, 0.2, 0.183, 0.098],
-    [0.19795, 0.20616, 0.176, 0.098],
-    [0.1286675, 0.214, 0.119, 0.098],
-    [0, 0.214, 0, 0.098],
-  ]
-  const profile = [
-    ...halfProfile,
-    ...halfProfile.slice(1, -1).reverse().map(([x, y, u, v]) => [-x, y, -u, v]),
-  ]
-  // Fraction along each generator, radial inset and surface finish.
-  const sections = [
-    [0, 0, 0xfff8e7],
-    [0.38, 0, 0xfff8e7],
-    [0.73, 0, 0xf8f4ec],
-    [0.749, 0.002, 0x514d49],
-    [0.76, 0.002, 0x534e46],
-    [0.775, 0, 0xb2aba4],
-    [0.958, 0, 0xb4b0ac],
-    [0.989, 0.004, 0xaaa5a0],
-    [1, 0.015, 0x9b9893],
-    [1, 0.036, 0x878581],
-    [1, 0.076, 0x898783],
-  ]
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], colors: number[] = []
-  const count = profile.length
-  const mix = T.MathUtils.lerp
-  for (const [j, [fraction, inset, finish]] of sections.entries()) {
-    for (const [k, [x0, y0, x1, y1]] of profile.entries()) {
-      const x = mix(x0, x1, fraction) * (1 - inset)
-      const y = mix(y0, y1, fraction) * (1 - inset) - 0.25 * inset
-      const z = mix(-7.49, -7.562 - (y1 + 0.597) * 1.054, fraction) +
-        (y1 + 0.25) * inset * 1.054
-      const n = pos.length / 3
-      const stripe = j < 3 && Math.abs(x0) < 0.199 && y0 > 0.18
-      const tint = new T.Color(stripe ? 0xe43d21 : finish)
-      colors.push(tint.r, tint.g, tint.b)
-      pos.push(x, y, z)
-      uv.push((x + y * 0.22) / 5, z / 5)
-      if (j) {
-        const next = k < count - 1 ? n + 1 : n + 1 - count
-        idx.push(n - count, n, next, next, next - count, n - count)
-      }
-    }
-  }
-  const front = pos.length / 3 - count
-  for (let i = 1; i < count - 1; i++) idx.push(front, front + i + 1, front + i)
-  const geo = new T.BufferGeometry()
-  geo.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  geo.setIndex(idx)
-  geo.computeVertexNormals()
-  ship.add(new T.Mesh(geo, body.material))
-  parkedEngines(ship, body.material)
-}
-
-// On an idle fighter the intakes are unlit. Extend the flanged lip around
-// each octagonal inlet and return the dark inner wall to the shutter plane.
-// The aft bells have circular, heat-stained rather than painted flanges.
-function parkedEngines(ship: T.Group, finish: T.Material) {
-  const pos: number[] = [], uv: number[] = [], idx: number[] = [], colors: number[] = []
-  const octagon = [
-    [-0.65, 1], [-1, 0.44], [-1, -0.44], [-0.65, -1],
-    [0.65, -1], [1, -0.44], [1, 0.44], [0.65, 1],
-  ]
-  const bell = Array.from({ length: 28 }, (_, i) => {
-    const angle = -Math.PI * 2 * i / 28
-    return [Math.cos(angle), Math.sin(angle)]
-  })
-  for (const [x, y, z] of [[-0.98, -0.32, -1.52], [0.98, -0.32, -1.52], [0, 1.04, -0.48]]) {
-    const sweep = (loop: number[][], rings: number[][]) => {
-      const count = loop.length
-      for (const [j, [depth, w, h, shade]] of rings.entries()) {
-        const tint = new T.Color(shade)
-        for (const [k, [u, v]] of loop.entries()) {
-          const n = pos.length / 3
-          pos.push(x + u * w, y + v * h, depth)
-          uv.push((x + u * w) / 5, (y + v * h + depth) / 5)
-          colors.push(tint.r, tint.g, tint.b)
-          if (j) {
-            const next = k < count - 1 ? n + 1 : n + 1 - count
-            idx.push(n - count, n, next, next, next - count, n - count)
-          }
-        }
-      }
-    }
-    sweep(octagon, [
-      [z, 0.695, 0.645, 0xf2ede1],
-      [z - 0.109, 0.68, 0.633, 0xdeddd6],
-      [z - 0.134, 0.672, 0.625, 0x918e86],
-      [z - 0.141, 0.662, 0.614, 0xaba79e],
-      [z - 0.136, 0.623, 0.586, 0x4a4843],
-      [z - 0.121, 0.611, 0.571, 0x1d1e20],
-      [z - 0.061, 0.578, 0.548, 0x07080b],
-      [z - 0.05, 0.577, 0.54, 0x050506],
-    ])
-    sweep(bell, [
-      [3.958, 0.598, 0.598, 0x383738],
-      [4.036, 0.572, 0.572, 0x786a5c],
-      [4.093, 0.566, 0.566, 0x433932],
-      [4.105, 0.55, 0.55, 0x877d6f],
-      [4.105, 0.516, 0.516, 0xa6a198],
-      [4.089, 0.51, 0.51, 0x302c2a],
-      [4.006, 0.461, 0.461, 0x080809],
-    ])
-  }
-  const shell = new T.BufferGeometry()
-  shell.setAttribute('position', new T.Float32BufferAttribute(pos, 3))
-  shell.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
-  shell.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
-  shell.setIndex(idx)
-  shell.computeVertexNormals()
-  ship.add(new T.Mesh(shell, finish))
-}
-
-
-function serviceFittings(r: Room) {
-  const g = r.group(-5.6, 0, 8)
-  r.box(0, 3.171, 0.781, 0.669, 0.471, 0.143, 0x3c2924, 0.058, g)
-  r.box(0, 3.466, 0.737, 0.49, 0.159, 0.18, 0x3c2924, 0.047, g)
-  r.box(0, 2.986, 1.247, 0.73, 0.113, 0.83, 0x3c2924, 0.033, g)
-  for (const s of sides) {
-    const x = s * 0.709
-    beam(r, [s * 0.112, 3.042, 1.31], [s * 0.219, 3.069, 0.875], 0.081, 0.035, iron, g)
-    beam(r, [s * 0.219, 3.069, 0.875], [s * 0.22, 3.407, 0.867], 0.081, 0.035, iron, g)
-    r.box(s * 0.218, 3.218, 0.889, 0.094, 0.064, 0.021, 'chrome', 0.006, g)
-    // Hinged canopy shoe, pressure fittings and red safety catch.
-    r.box(x, 2.801, 0.316, 0.155, 0.138, 0.47, iron, 0.028, g)
-    for (const dz of [0.258, 0.406]) {
-      r.box(x, 2.867, dz, 0.122, 0.143, 0.071, putty, 0.025, g)
-      pipe(r, [x, 2.887, dz], [s * 0.807, 2.887, dz], 0.047, 'chrome', g)
-      pipe(r, [s * 0.802, 2.887, dz], [s * 0.816, 2.887, dz], 0.025, 'rubber', g)
-    }
-    beam(r, [x, 2.892, 0.312], [s * 0.783, 3.514, 0.45], 0.068, 0.091, iron, g)
-    pipe(r, [s * 0.638, 2.87, 1.4], [s * 0.64, 2.928, 1.31], 0.061, 'brass', g)
-    r.box(s * 0.757, 2.785, 1.34, 0.14, 0.086, 0.276, red, 0.019, g)
-    pipe(r, [s * 0.753, 2.82, 1.14], [s * 0.753, 2.82, 1.53], 0.023, 'chrome', g)
-    // Nose skid scissors around a sprung oleo with external hydraulic line.
-    const side = s * 0.206
-    beam(r, [side, 1.38, 4.35], [side, 1.11, 4.68], 0.057, 0.098, putty, g)
-    beam(r, [side, 1.11, 4.68], [side, 0.63, 4.34], 0.06, 0.081, iron, g)
-    for (const [y, z, rr] of [
-      [1.38, 4.35, 0.071],
-      [1.11, 4.68, 0.064],
-      [0.63, 4.34, 0.081],
-    ]) {
-      pipe(r, [0, y, z], [s * 0.237, y, z], rr, graphite, g)
-      pipe(r, [s * 0.232, y, z], [s * 0.258, y, z], rr * 0.68, 'chrome', g)
-    }
-    hose(
-      r,
-      [
-        [s * 0.3, 1.45, 4.56],
-        [s * 0.28, 1.28, 4.4],
-        [s * 0.239, 0.98, 4.03],
-        [s * 0.244, 0.61, 4.04],
-        [s * 0.15, 0.32, 4.33],
-      ],
-      0.023,
-      'rubber',
-      g,
-    )
-    for (const zz of [3.99, 4.81]) r.cyl(s * 0.144, 0.248, zz, 0.043, 0.05, 'steel', 6, g)
-  }
-  r.cyl(0, 1.32, 4.37, 0.148, 0.31, 'chrome', 20, g)
-  r.cyl(0, 1.506, 4.385, 0.171, 0.052, iron, 20, g)
-  for (const y of [0.719, 0.776, 0.833, 0.89]) r.cyl(0, y, 4.31, 0.122, 0.032, 'rubber', 18, g)
 }

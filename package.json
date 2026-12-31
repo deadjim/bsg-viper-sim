@@ -24,7 +24,9 @@
     "pass5b:planets": "PASS5B=1 node scripts/pass5a-eyes.mjs",
     "pass5b:webkit": "PASS5B=1 node scripts/pass5a-webkit.mjs",
     "pass5b:eyes": "node scripts/pass5b-eyes.mjs",
-    "pass5b:webkit-deck": "node scripts/pass5b-webkit.mjs"
+    "pass5b:webkit-deck": "node scripts/pass5b-webkit.mjs",
+    "pass6:plates": "node scripts/pass6-plates.mjs",
+    "pass6:eyes": "node scripts/pass6-eyes.mjs"
   },
   "license": "ISC",
   "type": "module",

@@ -14,6 +14,30 @@ npm run preview
 
 Open the local address printed by Vite. For development use `npm run dev`.
 
+## Pass 6 · 1978 Colonial Viper Mk I
+
+The Landing Bay hero and three spares, parked planetary fighter, flybys and chase view use the same `makeViper` exterior. Look up from below the tip to see the rolled lip and the channel running back along the belly. The faceted canopy, three fluted engines, inboard guns, clipped wings and roller skids follow the [1978 reference pack](references/pass6/CHECKLIST.md). The windscreen starts about 43% back from the nose. Parked ships have deployed gear. Flight adds illuminated exhausts and plumes. The pilot's cockpit and cowling remain separate.
+
+See the [audit and review log](PROGRESS_PASS6.md), [intake close-up](screenshots/pass6/01-viper-nose-intake.png), [comparison sheet](screenshots/pass6/04-viper-vs-ref.png), [Landing Bay](screenshots/pass6/05-landing-bay-viper.png) and [Caprica](screenshots/pass6/06-caprica-lz-viper.png). Reference photography is for verification only. Serve `dist/` alone.
+
+### Reproduce Pass 6
+
+Use Chrome with WebGL2, Python 3 with Pillow and DejaVu Sans, and Playwright WebKit with the host audio plugins. Set `CHROME_PATH` if Chrome is outside `/usr/bin/google-chrome`. Use a new round number from 1 to 5 to avoid replacing evidence. The locked references must be available locally to create the comparison sheet.
+
+```sh
+round=5
+npm run build
+npm test
+npm run pass5b:paths
+npm run pass6:plates -- "$round"
+npm run pass6:eyes -- "$round" desktop landscape portrait webkit
+PASS6_WING=1 npm run pass6:eyes -- "$round" desktop
+```
+
+The scripts start and close private local servers. The plates combine a neutral studio using the real model factory with fixed production views. The separate input runs use read-only telemetry and the public controls. They cover all six rooms, boarding, launch, combat, planetary auto-landing, early extraction, return and recovery. The optional wing run walks into the landing-zone wing edge. These captures go to `verification/pass6-round-N/`. The reviewed set is in `screenshots/pass6/`.
+
+For an additional deterministic comparison, build the pre-pass revision (`3df1531`) in a separate directory and run `node scripts/pass6-regressions.mjs "$round" /path/to/pre-pass-checkout`. This compares 16 production views including the tube, cockpit, carrier approach, five unaffected rooms and high/low Centurion poses on all three worlds. The existing `npm run pass5a2:missions -- 6` checks all three objectives with ideal aim and writes to `verification/pass5a2-round-6/model/`.
+
 ## Pass 5B · Aboard Galactica
 
 Choose **Start on Galactica (Explore Ship)** or press **X** at the desktop title. **Launch Sortie (Tube)** still goes straight to the catapult. **Quick drop · Warbook** opens the planetary scenarios. Touch devices automatically open the mobile entry on the first visit to the root URL. The whole sortie runs on the same page after that.

@@ -32,12 +32,12 @@ export function* prepare(planet: Planet, sound: Radio) {
   arms.scene.environment = scene.environment
   const game = new Battle(planet, arena, (cue) => sound.play(cue), mobile)
   yield
-  const { ship, hinge } = parkedViper(planet)
+  const { ship, openCanopy } = parkedViper()
   scene.add(ship)
   yield
   const animate = spectacle(scene, game)
   const detail = adaptiveDetail(scene)
-  return { scene, cam, arena, arms, game, ship, hinge, animate, detail }
+  return { scene, cam, arena, arms, game, ship, openCanopy, animate, detail }
 }
 
 export function play(
@@ -54,7 +54,7 @@ export function play(
   const negative = new Negative(render, planet)
   let stage = stages.next()
   while (!stage.done) stage = stages.next()
-  const { scene, cam, arena, arms, game, ship, hinge, animate, detail } = stage.value
+  const { scene, cam, arena, arms, game, ship, openCanopy, animate, detail } = stage.value
   if (startingScale < 0.8) {
     scene.traverse((o) => {
       if (o instanceof T.DirectionalLight && o.castShadow) o.shadow.mapSize.set(768, 768)
@@ -181,7 +181,7 @@ export function play(
             ? 1
             : 0
     ship.visible = exit > 0.12
-    hinge.rotation.x = smoothstep(exit, 0, 0.52) * 1.02
+    openCanopy(smoothstep(exit, 0, 0.52) * 1.02)
     const view = landingView(cam, game, phase, age, time, land, exit)
     if (fog) fog.density = density * (1 - 0.79 * smoothstep(cam.position.y, 12, 67))
     cam.updateProjectionMatrix()
@@ -362,6 +362,11 @@ export function play(
       if (planet === 'caprica' && phase === 'ground') {
         game.player.set(-2.6, arena.height(-2.6, 19.8), 19.8)
         game.yaw = 0.41
+        if (mode === 'viper') {
+          game.player.set(-2.41, arena.height(-2.41, 15), 15)
+          game.yaw = 1.13
+          game.pitch = 0.055
+        }
       }
       paint(0)
     }

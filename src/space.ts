@@ -128,7 +128,9 @@ export class Space {
     this.fleet.visible = s.phase !== 'idle' && s.phase !== 'launch'
     this.viper.ship.visible = chase && s.phase !== 'dead'
     if (this.viper.ship.visible) {
-      this.viper.ship.position.copy(s.pos)
+      // Offset the visual centre for the deeper anhedral. This leaves
+      // the camera, pilot position and flight dynamics unchanged.
+      this.viper.ship.position.set(0, 0.34, 0).applyQuaternion(s.rot).add(s.pos)
       this.viper.ship.quaternion.copy(s.rot)
       this.viper.exhaust.uniforms.time.value = s.time
       this.viper.exhaust.uniforms.boost.value = s.boosting ? 1 : 0
